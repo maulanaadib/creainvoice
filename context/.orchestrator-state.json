@@ -255,7 +255,7 @@
     "13b": {
       "slug": "change-single-company",
       "spec": "context/feature-specs/13b-change-single-company.md",
-      "status": "in_progress",
+      "status": "blocked",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
@@ -263,7 +263,7 @@
       "session_id": "ses_d675e6965ffeSd5WJcuTW4KiiJ",
       "review_session_id": null,
       "test_session_id": null,
-      "block_reason": null,
+      "block_reason": "builder session ses_d675e6965ffeSd5WJcuTW4KiiJ model pipeline failed 3x at step1; superseded by fresh builder session taking over wt-13b uncommitted work",
       "note": "builder model pipeline failed twice; resumed same session attempt 3"
     },
     "13c": {
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T18:01:17Z"
+  "updated_at": "2026-12-21T18:01:27Z"
 }
