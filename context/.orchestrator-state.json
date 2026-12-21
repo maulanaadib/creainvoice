@@ -255,16 +255,16 @@
     "13b": {
       "slug": "change-single-company",
       "spec": "context/feature-specs/13b-change-single-company.md",
-      "status": "blocked",
+      "status": "done",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
       "design_approved_at": null,
-      "session_id": "ses_d663bedceffe0GsNWx5hryv3tO",
+      "session_id": "ses_d66396d1fffelGW0xTYGcZwukn",
       "review_session_id": null,
       "test_session_id": null,
-      "block_reason": "native builder model failures (takeover2 ses_d663bed step2 fail); delegated via cli-runner opencode title=creainvoice-13b-single-company in wt-13b, session_id pending runner completion",
-      "note": "fresh builder session supersedes broken ses_d675e6965ffeSd5WJcuTW4KiiJ (3x model pipeline step1 fail)"
+      "block_reason": null,
+      "note": "completed via cli-runner opencode after native builder model failures; commit ad28fae merged 8723549"
     },
     "13c": {
       "slug": "change-module-consolidation",
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T18:06:17Z"
+  "updated_at": "2026-12-21T18:14:07Z"
 }
