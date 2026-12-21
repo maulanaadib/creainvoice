@@ -12,7 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "invoice-me — Platform Invoice Self-Hosted",
+  title: "creainvoice — Platform Invoice Self-Hosted",
   description: "Buat, kelola, dan ekspor invoice profesional untuk bisnis Anda.",
   robots: {
     index: false,

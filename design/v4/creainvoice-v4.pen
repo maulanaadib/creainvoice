@@ -50,7 +50,7 @@
                       "id": "pVPZG",
                       "name": "Brand Name",
                       "fill": "$navy",
-                      "content": "INVOICE-ME",
+                      "content": "CREAINVOICE",
                       "fontFamily": "Plus Jakarta Sans",
                       "fontSize": 11,
                       "fontWeight": "700",
@@ -74,7 +74,7 @@
                   "id": "h24xt",
                   "name": "Sheet Subtitle",
                   "fill": "$muted",
-                  "content": "Light system · Plus Jakarta Sans · the single source of truth for every invoice-me surface",
+                  "content": "Light system · Plus Jakarta Sans · the single source of truth for every creainvoice surface",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 13,
                   "fontWeight": "normal"
@@ -2645,7 +2645,7 @@
                   "id": "PYrts",
                   "name": "Wordmark",
                   "fill": "$heading",
-                  "content": "invoice-me",
+                  "content": "creainvoice",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 15,
                   "fontWeight": "700"
@@ -6279,7 +6279,7 @@
                   "id": "hYbcA",
                   "name": "Wordmark",
                   "fill": "$heading",
-                  "content": "invoice-me",
+                  "content": "creainvoice",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 15,
                   "fontWeight": "700"
@@ -8938,7 +8938,7 @@
                   "id": "ycSIc",
                   "name": "Wordmark",
                   "fill": "$heading",
-                  "content": "invoice-me",
+                  "content": "creainvoice",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 15,
                   "fontWeight": "700"
@@ -11967,7 +11967,7 @@
                   "id": "w0l6TU",
                   "name": "Wordmark",
                   "fill": "$heading",
-                  "content": "invoice-me",
+                  "content": "creainvoice",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 15,
                   "fontWeight": "700"
@@ -15026,7 +15026,7 @@
                   "id": "aIIt1",
                   "name": "Wordmark",
                   "fill": "$heading",
-                  "content": "invoice-me",
+                  "content": "creainvoice",
                   "fontFamily": "Plus Jakarta Sans",
                   "fontSize": 15,
                   "fontWeight": "700"
@@ -17158,7 +17158,7 @@
                       "id": "sqQUJ",
                       "name": "Brand Name",
                       "fill": "$heading",
-                      "content": "invoice-me",
+                      "content": "creainvoice",
                       "fontFamily": "Plus Jakarta Sans",
                       "fontSize": 15,
                       "fontWeight": "bold"
@@ -18939,7 +18939,7 @@
                       "id": "B008z",
                       "name": "Brand Name",
                       "fill": "$heading",
-                      "content": "invoice-me",
+                      "content": "creainvoice",
                       "fontFamily": "Plus Jakarta Sans",
                       "fontSize": 15,
                       "fontWeight": "bold"

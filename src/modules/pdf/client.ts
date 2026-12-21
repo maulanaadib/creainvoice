@@ -93,7 +93,7 @@ export async function requestRender(invoiceId: string): Promise<RenderMetadata> 
   }
 
   const issuer = (invoice.issuerSnapshot ?? {}) as IssuerSnapshotShape;
-  const issuerName = issuer.name?.trim() || "invoice-me";
+  const issuerName = issuer.name?.trim() || "creainvoice";
 
   const filename = safePdfFilename(invoice.id, invoice.number);
   const year = invoice.invoiceDate.getUTCFullYear();

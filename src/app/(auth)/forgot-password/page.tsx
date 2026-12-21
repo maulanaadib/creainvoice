@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Lupa Kata Sandi — invoice-me",
+  title: "Lupa Kata Sandi — creainvoice",
 };
 
 export default function ForgotPasswordPage() {
@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          invoice-me tidak mengirim email reset kata sandi. Hubungi super admin
+          creainvoice tidak mengirim email reset kata sandi. Hubungi super admin
           atau admin organisasi Anda untuk menyetel ulang kata sandi akun Anda.
           Setelah kata sandi baru diatur, Anda akan diminta menggantinya saat
           masuk berikutnya.

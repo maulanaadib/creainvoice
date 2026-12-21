@@ -30,7 +30,7 @@ import { listAdminAuditLogs, listAdminFilterOptions } from "@/modules/admin/serv
 import { AuditAction } from "@prisma/client";
 
 export const metadata: Metadata = {
-  title: "Log Audit — Panel Admin — invoice-me",
+  title: "Log Audit — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

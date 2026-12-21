@@ -227,19 +227,19 @@ test.describe("final acceptance (fitur 11C — master prompt bagian 32 + 33)", (
     await page.getByRole("button", { name: "Hanya esensial" }).click();
     await expect(banner).toHaveCount(0);
     expect(
-      await page.evaluate(() => localStorage.getItem("invoice-me.cookie-consent")),
+      await page.evaluate(() => localStorage.getItem("creainvoice.cookie-consent")),
     ).toBe("rejected");
     await page.reload();
     await expect(banner).toHaveCount(0);
 
     // Accept path (after resetting the stored choice).
-    await page.evaluate(() => localStorage.removeItem("invoice-me.cookie-consent"));
+    await page.evaluate(() => localStorage.removeItem("creainvoice.cookie-consent"));
     await page.reload();
     await expect(banner).toBeVisible();
     await page.getByRole("button", { name: "Terima", exact: true }).click();
     await expect(banner).toHaveCount(0);
     expect(
-      await page.evaluate(() => localStorage.getItem("invoice-me.cookie-consent")),
+      await page.evaluate(() => localStorage.getItem("creainvoice.cookie-consent")),
     ).toBe("accepted");
   });
 

@@ -28,7 +28,7 @@
 - **pdf-service** — container Node terpisah, Playwright Chromium headless. Route render ditandatangani `INTERNAL_PDF_SECRET`, hanya reachable di internal Docker network. Menerima HTML + payload, mengembalikan file metadata + SHA-256. Tidak boleh diakses publik.
 - **postgres** — internal network only, tidak diekspos ke internet.
 - **`/data` volume** — shared antara app dan pdf-service untuk tulis PDF; app-only untuk uploads.
-- **Coolify** — orchestration: build dari repo `maulanaadib/invoice-me` branch main, set env vars, auto-deploy on push.
+- **Coolify** — orchestration: build dari repo `maulanaadib/creainvoice` branch main, set env vars, auto-deploy on push.
 
 ## Storage Model
 
@@ -70,7 +70,7 @@ The canonical list, decided once in Stage 5c so every feature uses the same name
 | `NODE_ENV` | Environment mode | `development` | `production` |
 | `APP_URL` | Public base URL app | `http://localhost:3000` | not provisioned yet (set in Coolify) |
 | `APP_PORT` | Port host mapping | `3000` | not provisioned yet (set in Coolify) |
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql://invoice:invoice@localhost:5432/invoice_me?schema=public` | not provisioned yet (Coolify managed postgres) |
+| `DATABASE_URL` | PostgreSQL connection string | `postgresql://creainvoice:creainvoice@localhost:5432/creainvoice?schema=public` | not provisioned yet (Coolify managed postgres) |
 | `TEST_ADMIN_DATABASE_URL` | Optional admin Postgres URL untuk vitest globalSetup membuat DB test (default: turunan `DATABASE_URL` di `tests/test.env` → db `postgres`) | tidak di-set (pakai default) | not applicable (harness test saja, tidak masuk env.ts) |
 | `BETTER_AUTH_SECRET` | Session signing secret | generated local, `.env.local` only | not provisioned yet (Coolify env) |
 | `BETTER_AUTH_URL` | Base URL untuk auth callbacks | `http://localhost:3000` | not provisioned yet |
@@ -92,7 +92,7 @@ The canonical list, decided once in Stage 5c so every feature uses the same name
 | `BACKUP_EXTERNAL_PATH` | **Script-only**: salinan backup eksternal (NAS/rsync) — disk yang sama bukan backup final | not set (opsional) | not provisioned yet (opsional mount NAS) |
 | `PG_CONTAINER` | **Script-only**: container postgres untuk fallback `docker exec` (auto-detect dari DATABASE_URL bila kosong) | not set (auto) | not set (auto) |
 | `PG_DUMP_BIN` / `PG_RESTORE_BIN` / `PSQL_BIN` | **Script-only**: override komplit alat PostgreSQL | not set | not set (opsional) |
-| `RESTORE_TEST_DATABASE` | **Script-only**: database terisolasi untuk verifikasi dump sebelum restore produksi | not set (default `invoice_me_restore_check`) | not set (default sama) |
+| `RESTORE_TEST_DATABASE` | **Script-only**: database terisolasi untuk verifikasi dump sebelum restore produksi | not set (default `creainvoice_restore_check`) | not set (default sama) |
 
 Rules:
 - Dev values live in the dev env file Stage 5c named (`.env.local` for Next.js), which is gitignored.

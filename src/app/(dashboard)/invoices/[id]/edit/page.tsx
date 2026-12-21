@@ -17,7 +17,7 @@ import { InvoiceEditor } from "@/components/invoice/invoice-editor";
 import { logger } from "@/server/logger";
 
 export const metadata: Metadata = {
-  title: "Edit draft invoice — invoice-me",
+  title: "Edit draft invoice — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

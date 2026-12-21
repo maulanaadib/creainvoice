@@ -1,4 +1,4 @@
-# invoice-me
+# creainvoice
 
 Platform invoice self-hosted multi-tenant untuk membuat, mengelola, dan
 mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan
@@ -27,12 +27,12 @@ di setiap halaman (hanya cookie sesi esensial yang aktif saat ini).
 
 - Server dengan **Docker** + **Docker Compose** (Coolify sudah menyediakannya).
 - Domain atau IP yang bisa diakses (untuk `APP_URL`).
-- Akses GitHub ke repo `maulanaadib/invoice-me`.
+- Akses GitHub ke repo `maulanaadib/creainvoice`.
 
 ### Langkah
 
-1. **Create project** di Coolify → beri nama `invoice-me`.
-2. **Link repo** `maulanaadib/invoice-me`, branch `main`.
+1. **Create project** di Coolify → beri nama `creainvoice`.
+2. **Link repo** `maulanaadib/creainvoice`, branch `main`.
 3. **Pilih Docker Compose** sebagai sumber (bukan Dockerfile langsung) —
    `docker-compose.yml` ada di root repo. Coolify akan mem-build 3 service:
    `app`, `postgres`, `pdf-service`.
@@ -55,7 +55,7 @@ Semua nilai di-set di dashboard Coolify, tidak di repo.
 | `NODE_ENV` | `production` | |
 | `APP_URL` | `https://<domain>` | Public base URL |
 | `APP_PORT` | `3000` | |
-| `DATABASE_URL` | `postgresql://<user>:<pass>@postgres:5432/invoice_me?schema=public` | |
+| `DATABASE_URL` | `postgresql://<user>:<pass>@postgres:5432/creainvoice?schema=public` | |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` | |
 | `BETTER_AUTH_URL` | `https://<domain>` | Sama dengan APP_URL |
 | `INTERNAL_PDF_SECRET` | `openssl rand -base64 32` | |
@@ -80,7 +80,7 @@ Script-only (tidak dibaca app):
 | `BACKUP_RETENTION_DAYS` | `30` | |
 | `BACKUP_EXTERNAL_PATH` | *(unset)* | NAS/external mount — **sangat disarankan** |
 | `PG_CONTAINER` | *(auto)* | Container postgres untuk fallback `docker exec` |
-| `RESTORE_TEST_DATABASE` | `invoice_me_restore_check` | |
+| `RESTORE_TEST_DATABASE` | `creainvoice_restore_check` | |
 
 ### Migration & Seed
 
@@ -133,7 +133,7 @@ npm run test:e2e    # Playwright E2E (butuh dev server + postgres)
 ```
 
 Test environment (`tests/test.env`) memakai database terpisah
-`invoice_me_test` — test tidak pernah menyentuh database dev.
+`creainvoice_test` — test tidak pernah menyentuh database dev.
 
 Operasional (backup/restore, rotasi key, maintenance) dijelaskan pada
 bagian lengkap di bawah.
@@ -218,7 +218,7 @@ and variables set by the caller always win.
 | `BACKUP_EXTERNAL_PATH` | *(unset)* | If set, every backup is also copied there (rsync when available, `cp -a` otherwise) — see "a second copy" below. |
 | `PG_CONTAINER` | *(auto)* | Postgres container name for the `docker exec` fallback; auto-detected from `DATABASE_URL` when unset. |
 | `PG_DUMP_BIN` / `PG_RESTORE_BIN` / `PSQL_BIN` | *(unset)* | Full command overrides when the tools live somewhere unusual. |
-| `RESTORE_TEST_DATABASE` | `invoice_me_restore_check` | Isolated database used to prove a dump restores before production is touched. |
+| `RESTORE_TEST_DATABASE` | `creainvoice_restore_check` | Isolated database used to prove a dump restores before production is touched. |
 
 The scripts need `pg_dump` / `pg_restore` / `psql`. They resolve the tools in
 this order: explicit `PG_*_BIN` override → binaries on the host `PATH` →
@@ -233,7 +233,7 @@ work out of the box.
 
 ```cron
 # Daily at 02:00 — scripts resolve pg tools via docker exec automatically.
-0 2 * * * cd /path/to/invoice-me && BACKUP_DEST=/backups scripts/backup.sh >> /var/log/invoice-me-backup.log 2>&1
+0 2 * * * cd /path/to/creainvoice && BACKUP_DEST=/backups scripts/backup.sh >> /var/log/creainvoice-backup.log 2>&1
 ```
 
 **Coolify scheduled task:** create a "Command" task (daily) running
@@ -253,7 +253,7 @@ run is copied there automatically; alternatively pull from elsewhere:
 
 ```bash
 # From your NAS, every night: pull the newest backup off the app host.
-rsync -av --delete host:/backups/ /mnt/nas/invoice-me-backups/
+rsync -av --delete host:/backups/ /mnt/nas/creainvoice-backups/
 ```
 
 Check that the external copy actually arrives (monitor the
@@ -268,7 +268,7 @@ failed external copy makes the run exit `1` instead of `0`).
    your backups are restorable.
 2. **(Optional) rehearse into an isolated database** —
    `scripts/restore.sh --test-db <backup-dir>` rebuilds the check database
-   (`RESTORE_TEST_DATABASE`, default `invoice_me_restore_check`) from the dump
+   (`RESTORE_TEST_DATABASE`, default `creainvoice_restore_check`) from the dump
    and extracts storage into a temporary directory, verifying both. The
    production database and `STORAGE_ROOT` are never touched; the check
    database is kept afterwards so you can inspect it.
@@ -276,7 +276,7 @@ failed external copy makes the run exit `1` instead of `0`).
    down: `docker compose stop app` (or stop the Coolify service).
 4. **Restore** — `scripts/restore.sh <backup-dir>`. The script asks you to
    **type the database name** as confirmation (pipe it in automation:
-   `echo "invoice_me" | scripts/restore.sh <dir>`). Then it:
+   `echo "creainvoice" | scripts/restore.sh <dir>`). Then it:
    - snapshots the current database + storage to
      `$BACKUP_DEST/pre-restore/<timestamp>*` **before changing anything**;
    - proves the dump restores into the isolated `RESTORE_TEST_DATABASE`
@@ -337,7 +337,7 @@ Output: JSON per event to stderr. Exit codes: `0` success, `1` partial,
 **Coolify scheduled task** or **host cron** (daily, e.g. 03:30):
 
 ```cron
-30 3 * * * cd /path/to/invoice-me && scripts/maintenance.sh >> /var/log/invoice-me-maintenance.log 2>&1
+30 3 * * * cd /path/to/creainvoice && scripts/maintenance.sh >> /var/log/creainvoice-maintenance.log 2>&1
 ```
 
 ## Learn More

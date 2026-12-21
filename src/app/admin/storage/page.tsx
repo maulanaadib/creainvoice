@@ -28,7 +28,7 @@ import {
 import { getStorageUsage } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Penyimpanan — Panel Admin — invoice-me",
+  title: "Penyimpanan — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

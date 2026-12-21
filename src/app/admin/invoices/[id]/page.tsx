@@ -38,7 +38,7 @@ import {
 import { adminViewInvoice, type AdminInvoiceDetail } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Detail Invoice — Panel Admin — invoice-me",
+  title: "Detail Invoice — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

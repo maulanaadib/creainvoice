@@ -18,8 +18,8 @@
 // These are integration tests of the real shell scripts: they spawn bash and
 // talk to the test PostgreSQL (same DATABASE_URL the vitest harness owns),
 // but every restore target is a purpose-built scratch database
-// (invoice_me_bk_test_*) that is dropped afterwards — the shared test
-// database (invoice_me_test) is NEVER dropped or restored.
+// (creainvoice_bk_test_*) that is dropped afterwards — the shared test
+// database (creainvoice_test) is NEVER dropped or restored.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -40,10 +40,10 @@ const REPO_ROOT = process.cwd();
 const SCRIPTS_DIR = join(REPO_ROOT, "scripts");
 
 // Scratch databases — isolated per feature, dropped in afterAll.
-const SRC_DB = "invoice_me_bk_test_src";
-const TARGET_DB = "invoice_me_bk_test_target";
-const EMPTY_DB = "invoice_me_bk_test_empty";
-const SCRATCH_CHECK_DB = "invoice_me_restore_check"; // restore.sh default
+const SRC_DB = "creainvoice_bk_test_src";
+const TARGET_DB = "creainvoice_bk_test_target";
+const EMPTY_DB = "creainvoice_bk_test_empty";
+const SCRATCH_CHECK_DB = "creainvoice_restore_check"; // restore.sh default
 
 function urlFor(dbName: string): string {
   const url = new URL(process.env.DATABASE_URL as string);
@@ -86,7 +86,7 @@ function runScript(
 function parseEvents(stderr: string): Array<Record<string, unknown>> {
   const lines = stderr.split("\n").filter((line) => line.trim().length > 0);
   const events = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
-  expect(stderr).not.toContain("invoice:invoice@");
+  expect(stderr).not.toContain("creainvoice:creainvoice@");
   return events;
 }
 

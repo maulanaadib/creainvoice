@@ -17,7 +17,7 @@ import { formatIdr } from "@/lib/money";
 import { getAdminOverview } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Ringkasan Platform — invoice-me",
+  title: "Ringkasan Platform — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

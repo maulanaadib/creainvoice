@@ -1,4 +1,4 @@
-# invoice-me — audit docker & arsitektur SaaS
+# creainvoice — audit docker & arsitektur SaaS
 
 Tanggal: 2026-10-22 (orchestrator, sesi fresh)
 
@@ -6,10 +6,10 @@ Tanggal: 2026-10-22 (orchestrator, sesi fresh)
 
 | Container | Image | Ukuran | Network | Catatan |
 |---|---|---|---|---|
-| `invoice-me-app-1` | invoice-me-app | 768 MB | internal | healthy 8 hari, uid 1001, port 3000 TIDAK di-publish ke host |
-| `invoice-me-pdf-service-1` | mcr.microsoft.com/playwright:v1.63.0-noble | **3,61 GB** | internal | healthy, **uid=0 (root)**. Port 3001 **tidak** di-publish ke host (klarifikasi: listener `0.0.0.0:3001` di host adalah **Life OS / Hermes Virtual Office** pid 309749, BUKAN pdf-service — dieleminasi 2026-10-22) |
-| `invoice-me-postgres-1` | postgres:16-alpine | 420 MB | internal | DB yang dipakai app, volume `invoice-me_postgres-data` (3 org, 2 invoice) |
-| `invoice-me-pg-host` | postgres:16-alpine | 420 MB | **bridge (orfan)** | 🔴 label kosong, tanpa compose, **tanpa mount** — DB bayangan 10 org, data hanya di dalam container |
+| `creainvoice-app-1` | creainvoice-app | 768 MB | internal | healthy 8 hari, uid 1001, port 3000 TIDAK di-publish ke host |
+| `creainvoice-pdf-service-1` | mcr.microsoft.com/playwright:v1.63.0-noble | **3,61 GB** | internal | healthy, **uid=0 (root)**. Port 3001 **tidak** di-publish ke host (klarifikasi: listener `0.0.0.0:3001` di host adalah **Life OS / Hermes Virtual Office** pid 309749, BUKAN pdf-service — dieleminasi 2026-10-22) |
+| `creainvoice-postgres-1` | postgres:16-alpine | 420 MB | internal | DB yang dipakai app, volume `creainvoice_postgres-data` (3 org, 2 invoice) |
+| `creainvoice-pg-host` | postgres:16-alpine | 420 MB | **bridge (orfan)** | 🔴 label kosong, tanpa compose, **tanpa mount** — DB bayangan 10 org, data hanya di dalam container |
 
 - `cloudflared` ada di compose (profil terpisah) tapi **tidak berjalan**
 - Build cache docker: **4,37 GB**
@@ -59,7 +59,7 @@ Tanggal: 2026-10-22 (orchestrator, sesi fresh)
 ### Tier 1 — bersih-bersih, nol risiko — **DIEKSEKUSI 2026-10-22**
 
 **Hasil:**
-- ✅ `docker rm -f invoice-me-pg-host` — orfan dibuang, DB aktif tidak tersentuh (app /health 200, database ok)
+- ✅ `docker rm -f creainvoice-pg-host` — orfan dibuang, DB aktif tidak tersentuh (app /health 200, database ok)
 - ✅ `docker builder prune -af` → **-4,37 GB**
 - ✅ `docker rmi` strix-sandbox (5,9 GB) + hello-world + supabase edge-runtime (1,14 GB) + node:22-bookworm (1,64 GB) + alpine:3.19 → **-9,1 GB**
 - ✅ Klarifikasi port 3001: **bukan bocoran pdf-service** — itu Life OS (pid 309749). pdf-service tidak menerbitkan port ke host. Tidak ada yang ditutup; catatan lama saya salah baca `ss -tlnp`
@@ -69,7 +69,7 @@ Tanggal: 2026-10-22 (orchestrator, sesi fresh)
 **Verifikasi setelah eksekusi:** 3 container healthy, app /health 200 (database ok), app→pdf-service /health 200 (browser ok)
 
 ### Tier 1 — yang tersisa (catatan)
-1. `docker rm -f invoice-me-pg-host` — orfan, data di dalam container saja (10 org, 3 invoice, terbaru 2026-10-11 03:21). **DB aktif (postgres-1, volume) tidak tersentuh** — verifikasi: app `DATABASE_URL` → `invoice-me-postgres-1` (network `invoice-me_internal`), pg-host ada di network `bridge` terpisah, app tidak bisa melihatnya
+1. `docker rm -f creainvoice-pg-host` — orfan, data di dalam container saja (10 org, 3 invoice, terbaru 2026-10-11 03:21). **DB aktif (postgres-1, volume) tidak tersentuh** — verifikasi: app `DATABASE_URL` → `creainvoice-postgres-1` (network `creainvoice_internal`), pg-host ada di network `bridge` terpisah, app tidak bisa melihatnya
 2. Tutup port 3001: hapus `EXPOSE` di Dockerfile.pdf + pastikan tidak ada mapping di compose (saat ini memang tidak ada mapping di compose — yang bocor adalah **proses di dalam container listen 0.0.0.0** dan network `internal` bridge masih reachable dari host docker bridge. Fix tegas: ubah bind ke `127.0.0.1:3001` di pdf-service/src/index.js, atau pindahkan ke network yang benar-benar internal-only)
 3. `docker builder prune -af` + `docker image prune -f` → **rebut 4,37 GB**
 4. Hapus deperti: `node:22-bookworm` (1,64 GB), `strix-sandbox` (5,9 GB), `hello-world`, `alpine:3.19`, `supabase edge-runtime` (1,14 GB) bila tidak dipakai project lain
@@ -93,7 +93,7 @@ Tanggal: 2026-10-22 (orchestrator, sesi fresh)
 - `next build` → PASS
 - grep `Sigit|sigit|Berkarya|0851 5688|1370021873449|Kaliurang` di luar `context/` → **0 hit**
 
-**Catatan**: tests memakai `factories` + `resetDatabase()` (DB hermetik), bukan data seed — kecuali acceptance 0a yang baca seed (contract diperbarui bersamaan). Infra test: `docker run invoice-me-dev-pg` (postgres:16-alpine, bind 127.0.0.1:5432, volume `.data/postgres`) dibuat ulang setelah `pg-host` orfan dibuang di Tier 1.
+**Catatan**: tests memakai `factories` + `resetDatabase()` (DB hermetik), bukan data seed — kecuali acceptance 0a yang baca seed (contract diperbarui bersamaan). Infra test: `docker run creainvoice-dev-pg` (postgres:16-alpine, bind 127.0.0.1:5432, volume `.data/postgres`) dibuat ulang setelah `pg-host` orfan dibuang di Tier 1.
 
 ### Tier 3 — rasionalisasi arsitektur (sebelum Coolify)
 - **Luluhkan pdf-service** sesuai §4 (saran A)

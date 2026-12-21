@@ -19,7 +19,7 @@ import { resolveActiveOrgScope } from "@/modules/organizations/service";
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "Detail Customer — invoice-me",
+  title: "Detail Customer — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

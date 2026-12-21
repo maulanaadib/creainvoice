@@ -1,7 +1,7 @@
 {
   "name": "pdf-service",
   "version": "0.1.0",
-  "description": "invoice-me PDF rendering service — Playwright Chromium headless",
+  "description": "creainvoice PDF rendering service — Playwright Chromium headless",
   "private": true,
   "type": "module",
   "engines": {

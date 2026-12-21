@@ -12,9 +12,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: invoice_me
-      POSTGRES_USER: invoice
-      POSTGRES_PASSWORD: invoice
+      POSTGRES_DB: creainvoice
+      POSTGRES_USER: creainvoice
+      POSTGRES_PASSWORD: creainvoice
     ports:
       - "5432:5432"
     volumes:
@@ -29,7 +29,7 @@ services:
       - default
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U invoice -d invoice_me"]
+      test: ["CMD-SHELL", "pg_isready -U creainvoice -d creainvoice"]
       interval: 10s
       timeout: 5s
       retries: 5

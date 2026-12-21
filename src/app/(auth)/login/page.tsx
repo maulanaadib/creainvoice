@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LoginForm } from "@/components/forms/login-form";
 
 export const metadata: Metadata = {
-  title: "Masuk — invoice-me",
+  title: "Masuk — creainvoice",
 };
 
 export default async function LoginPage({

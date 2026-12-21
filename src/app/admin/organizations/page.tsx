@@ -14,7 +14,7 @@ import {
 import { listOrganizations } from "@/modules/organizations/service";
 
 export const metadata: Metadata = {
-  title: "Organisasi — invoice-me",
+  title: "Organisasi — creainvoice",
 };
 
 function formatDate(date: Date): string {

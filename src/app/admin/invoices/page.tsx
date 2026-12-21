@@ -31,7 +31,7 @@ import { ADMIN_PAGE_SIZE } from "@/modules/admin/schema";
 import { InvoiceStatus } from "@prisma/client";
 
 export const metadata: Metadata = {
-  title: "Monitoring Invoice — invoice-me",
+  title: "Monitoring Invoice — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

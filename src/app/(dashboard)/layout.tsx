@@ -7,7 +7,7 @@ import { getWorkspaceOverview, resolveActiveOrgScope } from "@/modules/organizat
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "Dashboard — invoice-me",
+  title: "Dashboard — creainvoice",
 };
 
 export default async function DashboardLayout({

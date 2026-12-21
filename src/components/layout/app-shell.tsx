@@ -255,7 +255,7 @@ export function AppShell({
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="flex h-14 items-center border-b border-border px-4">
           <GuardedLink href={brandHref} className="text-base font-semibold tracking-tight">
-            invoice-me
+            creainvoice
           </GuardedLink>
         </div>
         <div className="flex flex-1 flex-col overflow-y-auto py-3">
@@ -274,7 +274,7 @@ export function AppShell({
             </SheetTrigger>
             <SheetContent side="left" className="w-64 p-0">
               <SheetHeader className="border-b border-border">
-                <SheetTitle>invoice-me</SheetTitle>
+                <SheetTitle>creainvoice</SheetTitle>
               </SheetHeader>
               <NavList
                 isSuperAdmin={isSuperAdmin}

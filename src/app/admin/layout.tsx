@@ -7,7 +7,7 @@ import { getWorkspaceOverview, resolveActiveOrgScope } from "@/modules/organizat
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "Administrasi — invoice-me",
+  title: "Administrasi — creainvoice",
 };
 
 /**

@@ -20,7 +20,7 @@ import { getSession } from "@/server/session";
 import { isAppError } from "@/lib/errors";
 
 export const metadata: Metadata = {
-  title: "Detail Rekening — invoice-me",
+  title: "Detail Rekening — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

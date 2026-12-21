@@ -52,7 +52,7 @@ Context files define what to build, how to build it, and what the current state 
 - **pdf-service terpisah** (Playwright Chromium, signed internal request)
 - **Docker Compose** (app + postgres + pdf-service), deploy target **Coolify**, auto-deploy on push main
 - UI Bahasa Indonesia, locale `id-ID`, timezone `Asia/Jakarta` (DB UTC)
-- Repo: https://github.com/maulanaadib/invoice-me (branch `main`)
+- Repo: https://github.com/maulanaadib/creainvoice (branch `main`)
 
 ## Non Negotiables (master prompt)
 

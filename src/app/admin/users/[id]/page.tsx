@@ -19,7 +19,7 @@ import {
 import { getAdminUserDetail, type AdminUserDetail } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Detail Pengguna — invoice-me",
+  title: "Detail Pengguna — creainvoice",
 };
 
 export default async function AdminUserDetailPage({

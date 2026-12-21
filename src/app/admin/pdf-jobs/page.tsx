@@ -32,7 +32,7 @@ import { PDF_STATUS_LABELS } from "@/modules/pdf/service";
 import { PdfJobStatus } from "@prisma/client";
 
 export const metadata: Metadata = {
-  title: "Job PDF — Panel Admin — invoice-me",
+  title: "Job PDF — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

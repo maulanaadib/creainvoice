@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Akses Ditolak — invoice-me",
+  title: "Akses Ditolak — creainvoice",
 };
 
 export default function UnauthorizedPage() {

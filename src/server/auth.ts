@@ -22,7 +22,7 @@ import { db } from "@/server/db";
 import { env } from "@/server/env";
 
 export const auth = betterAuth({
-  appName: "invoice-me",
+  appName: "creainvoice",
   baseURL: env.BETTER_AUTH_URL,
   // Multi-front-door deployments (LAN IP + SSH tunnel + proxy): sign-out and
   // other origin-checked POSTs otherwise fail with `INVALID_ORIGIN`.

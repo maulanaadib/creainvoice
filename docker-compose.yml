@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: invoice_me
-      POSTGRES_USER: invoice
-      POSTGRES_PASSWORD: invoice
+      POSTGRES_DB: creainvoice
+      POSTGRES_USER: creainvoice
+      POSTGRES_PASSWORD: creainvoice
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U invoice -d invoice_me"]
+      test: ["CMD-SHELL", "pg_isready -U creainvoice -d creainvoice"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -23,7 +23,7 @@ services:
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://invoice:invoice@postgres:5432/invoice_me?schema=public
+      DATABASE_URL: postgresql://creainvoice:creainvoice@postgres:5432/creainvoice?schema=public
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${APP_URL:-http://localhost:3000}
       # Origins Better Auth trusts for `Origin`-checked POSTs. The SSH tunnel

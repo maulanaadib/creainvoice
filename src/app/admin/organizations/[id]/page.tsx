@@ -39,7 +39,7 @@ import {
 } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Detail Organisasi — Panel Admin — invoice-me",
+  title: "Detail Organisasi — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

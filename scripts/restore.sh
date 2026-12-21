@@ -17,7 +17,7 @@
 #      (database dump + storage archive) BEFORE any change. Snapshot failure
 #      aborts the restore with zero changes (exit 2).
 #   5. Prove the dump restores into an isolated scratch database
-#      ($RESTORE_TEST_DATABASE, default invoice_me_restore_check) — the
+#      ($RESTORE_TEST_DATABASE, default creainvoice_restore_check) — the
 #      production database is only dropped after this succeeds.
 #   6. Overwrite the production database, extract storage (current files are
 #      moved into the pre-restore snapshot dir first), then verify checksums
@@ -130,7 +130,7 @@ STORAGE_ROOT="${STORAGE_ROOT:-}"
 [[ "$STORAGE_ROOT" != /* && -n "$STORAGE_ROOT" ]] && STORAGE_ROOT="$ROOT_DIR/$STORAGE_ROOT"
 BACKUP_DEST="${BACKUP_DEST:-/backups}"
 [[ "$BACKUP_DEST" != /* ]] && BACKUP_DEST="$ROOT_DIR/$BACKUP_DEST"
-RESTORE_TEST_DATABASE="${RESTORE_TEST_DATABASE:-invoice_me_restore_check}"
+RESTORE_TEST_DATABASE="${RESTORE_TEST_DATABASE:-creainvoice_restore_check}"
 
 if [ -z "${DATABASE_URL:-}" ]; then
   printf 'ERROR: DATABASE_URL tidak di-set (dari .env / .env.local).\n' >&2

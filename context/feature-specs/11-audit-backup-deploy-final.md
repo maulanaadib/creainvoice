@@ -65,7 +65,7 @@ Tutup GA: lengkapi audit log ke 22 action, backup/restore script, README deploym
 - [ ] Overdue recompute: invoice lewat due_date → status OVERDUE terupdate massal.
 
 **Deploy / Docs**
-- [ ] README Coolify: prasyarat, create project, link repo `maulanaadib/invoice-me`, set env, deploy, verify `/health`, first login + ganti password seed.
+- [ ] README Coolify: prasyarat, create project, link repo `maulanaadib/creainvoice`, set env, deploy, verify `/health`, first login + ganti password seed.
 - [ ] `.env.example` lengkap + komentar jelas.
 - [ ] Halaman `/privacy` + `/terms` render (Bahasa Indonesia, UU PDP).
 - [ ] Cookie consent banner tampil + functional (accept/reject).

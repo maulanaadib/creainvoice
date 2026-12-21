@@ -17,7 +17,7 @@ import { getSession } from "@/server/session";
 import { env } from "@/server/env";
 
 export const metadata: Metadata = {
-  title: "Edit Profil Invoice — invoice-me",
+  title: "Edit Profil Invoice — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

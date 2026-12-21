@@ -4,7 +4,7 @@ import { ChangePasswordForm } from "@/components/forms/change-password-form";
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "Ubah Kata Sandi — invoice-me",
+  title: "Ubah Kata Sandi — creainvoice",
 };
 
 export default async function ChangePasswordPage() {

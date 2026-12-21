@@ -1,8 +1,8 @@
-# invoice-me (InvoiceFlow)
+# creainvoice
 
 ## Overview
 
-**invoice-me** adalah platform invoice self-hosted multi-tenant untuk membuat, mengelola, dan mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan live preview A4 dan ekspor PDF. Dibangun untuk pemakaian internal multi-organization terlebih dahulu, dirancang untuk bisa dipublikasikan sebagai SaaS self-hosted.
+**creainvoice** adalah platform invoice self-hosted multi-tenant untuk membuat, mengelola, dan mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan live preview A4 dan ekspor PDF. Dibangun untuk pemakaian internal multi-organization terlebih dahulu, dirancang untuk bisa dipublikasikan sebagai SaaS self-hosted.
 
 ## Goals
 

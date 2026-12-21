@@ -16,7 +16,7 @@ import {
 import { getPlatformSettings } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Pengaturan Platform — Panel Admin — invoice-me",
+  title: "Pengaturan Platform — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

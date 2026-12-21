@@ -20,7 +20,7 @@ import { InvoiceEditor } from "@/components/invoice/invoice-editor";
 import { logger } from "@/server/logger";
 
 export const metadata: Metadata = {
-  title: "Invoice baru — invoice-me",
+  title: "Invoice baru — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

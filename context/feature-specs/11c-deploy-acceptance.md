@@ -18,7 +18,7 @@ Tutup GA: README deployment Coolify yang benar-benar bisa dipakai, halaman legal
 
 1. **Privacy/terms page** static content Bahasa Indonesia (UU PDP) — content legal-aware, bukan lorem ipsum.
 2. **Cookie consent**: component banner + consent store (defer analytics actual — hanya consent infrastructure).
-3. **README**: tulis ulang section deployment untuk Coolify (bukan hanya Docker Compose generic): create project, link repo `maulanaadib/invoice-me`, set env, deploy, verify `/health`, first login + ganti password seed, scheduled backup (link 11B), scheduled maintenance (link 11A).
+3. **README**: tulis ulang section deployment untuk Coolify (bukan hanya Docker Compose generic): create project, link repo `maulanaadib/creainvoice`, set env, deploy, verify `/health`, first login + ganti password seed, scheduled backup (link 11B), scheduled maintenance (link 11A).
 4. **`.env.example`** lengkap + komentar jelas untuk setiap var.
 5. **Seed lengkap** idempotent (super admin dari env, org + profile + bank + customer + PIC + PO + invoice acceptance sample). Invoice sample harus menghasilkan nomor `INV/SB/VII/2026/001` via numbering engine asli, bukan hardcode.
 6. **Final E2E suite** (`tests/e2e/acceptance.spec.ts`): alur master prompt bagian 32 (11 langkah):
@@ -41,7 +41,7 @@ Tutup GA: README deployment Coolify yang benar-benar bisa dipakai, halaman legal
 
 ## Check When Done
 
-- [ ] README Coolify: prasyarat, create project, link repo `maulanaadib/invoice-me`, set env, deploy, verify `/health`, first login + ganti password seed.
+- [ ] README Coolify: prasyarat, create project, link repo `maulanaadib/creainvoice`, set env, deploy, verify `/health`, first login + ganti password seed.
 - [ ] `.env.example` lengkap + komentar jelas.
 - [ ] Halaman `/privacy` + `/terms` render (Bahasa Indonesia, UU PDP).
 - [ ] Cookie consent banner tampil + functional (accept/reject).

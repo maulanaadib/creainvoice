@@ -8,7 +8,7 @@ import { listUsers } from "@/modules/auth/service";
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "Kelola Pengguna — invoice-me",
+  title: "Kelola Pengguna — creainvoice",
 };
 
 function first(value: string | string[] | undefined): string | undefined {

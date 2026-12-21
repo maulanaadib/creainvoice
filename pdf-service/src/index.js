@@ -236,8 +236,8 @@ app.post("/render", async (req, res) => {
       const doc = await PDFDocument.load(pdfBuffer);
       doc.setTitle(title);
       doc.setAuthor(author);
-      doc.setProducer("invoice-me pdf-service");
-      doc.setCreator("invoice-me pdf-service");
+      doc.setProducer("creainvoice pdf-service");
+      doc.setCreator("creainvoice pdf-service");
       const bytes = await doc.save();
       const finalBuffer = Buffer.from(bytes);
 

@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const STORAGE_KEY = "invoice-me.cookie-consent";
+const STORAGE_KEY = "creainvoice.cookie-consent";
 export type CookieConsent = "accepted" | "rejected";
 
 /**

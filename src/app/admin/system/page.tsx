@@ -27,7 +27,7 @@ import {
 } from "@/modules/admin/service";
 
 export const metadata: Metadata = {
-  title: "Kesehatan Sistem — Panel Admin — invoice-me",
+  title: "Kesehatan Sistem — Panel Admin — creainvoice",
 };
 
 export const dynamic = "force-dynamic";

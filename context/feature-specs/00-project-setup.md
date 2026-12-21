@@ -1,4 +1,4 @@
-# invoice-me Project Setup
+# creainvoice Project Setup
 
 ## Goal
 
@@ -20,7 +20,7 @@ Initialize the project with the framework's own initializer for the stack Stage 
 10. Buat `prisma/schema.prisma` dengan datasource postgres + generator client + enum `PlatformRole`, `UserStatus` (minimal untuk feature 01; feature lain menambah entity via migration masing-masing — **jangan** membuat seluruh schema di feature ini).
 11. Buat `src/server/auth.ts`: Better Auth config (email+password plugin, username plugin, admin plugin placeholder — detail login flow di feature 01). Hanya export `auth` handler + helpers.
 12. Buat root layout: theme provider (`next-themes`), font, metadata Bahasa Indonesia, `globals.css` dengan CSS variable tokens dari `ui-context.md`.
-13. Buat placeholder page `(dashboard)`: render sederhana "invoice-me" + tombol dummy yang **tidak** menyamar sebagai fitur (hanya label "Setup complete — feature 01 builds here"). Root page redirect ke `/dashboard` (atau `/login` setelah feature 01).
+13. Buat placeholder page `(dashboard)`: render sederhana "creainvoice" + tombol dummy yang **tidak** menyamar sebagai fitur (hanya label "Setup complete — feature 01 builds here"). Root page redirect ke `/dashboard` (atau `/login` setelah feature 01).
 14. Buat `/health` route: cek db reachable + storage writable, return JSON `{ status: "ok" | "degraded", checks: {...} }`. Tidak membocorkan secret.
 15. Buat pino logger `src/server/logger.ts`: JSON structured ke stdout, redact path untuk secret/PII.
 16. Setup GlitchTip SDK (`sentry` compatible atau `@sentry/nextjs` bila GlitchTip compatible) — aktif hanya jika `GLITCHTIP_DSN` set.
@@ -63,9 +63,9 @@ A dev server or build runs, and the placeholder page renders. Nothing else is ve
 
 Create the remote and push the first commit.
 
-The engineer already created the repo: `https://github.com/maulanaadib/invoice-me` (sudah berisi README + first commit di branch main).
+The engineer already created the repo: `https://github.com/maulanaadib/creainvoice` (sudah berisi README + first commit di branch main).
 
-- Repo lokal sudah di-init di `/root/workspaces/agent-build/invoice-me` dengan remote `origin` = `https://github.com/maulanaadib/invoice-me.git` (dikonfigurasi oleh orchestrator).
+- Repo lokal sudah di-init di `/root/workspaces/agent-build/creainvoice` dengan remote `origin` = `https://github.com/maulanaadib/creainvoice.git` (dikonfigurasi oleh orchestrator).
 - Jangan `git init` ulang, jangan overwrite branch main yang ada. Tambah commit di atasnya.
 - Push scaffold + cleanup sebagai **satu commit** (bukan banyak).
 
@@ -75,7 +75,7 @@ Stage 5c decided the first deploy happens here (auto-deploy on push ke main via 
 
 Langkah (butuh interaksi engineer untuk nilai production):
 
-1. Create project di Coolify, link ke repo `maulanaadib/invoice-me`, branch `main`, build type Docker Compose (atau Dockerfile + compose resource).
+1. Create project di Coolify, link ke repo `maulanaadib/creainvoice`, branch `main`, build type Docker Compose (atau Dockerfile + compose resource).
 2. Set setiap env var dari `architecture-context.md` env table dengan production value: `NODE_ENV=production`, `APP_URL`, `APP_PORT`, `DATABASE_URL` (postgres managed Coolify atau service compose), `BETTER_AUTH_SECRET` (generate), `BETTER_AUTH_URL`, `INTERNAL_PDF_SECRET` (generate), `INTERNAL_APP_URL=http://app:3000`, `STORAGE_ROOT=/data`, `SEED_ADMIN_*`.
 3. Trigger build, tunggu sampai selesai.
 4. Buka deployed URL, konfirmasi placeholder page render + `/health` 200.
