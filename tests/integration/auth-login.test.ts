@@ -20,7 +20,7 @@ import {
   suspendUser,
 } from "@/modules/auth/service";
 import { isAppError } from "@/lib/errors";
-import { createUser, resetDatabase, type TestUser } from "../factories";
+import { createUser, addMembership, createOrganization, resetDatabase, type TestUser } from "../factories";
 import { CookieJar, callAuth, readSetCookies, signIn } from "../helpers/auth";
 
 async function sessionFor(jar: CookieJar) {
@@ -265,26 +265,37 @@ describe("internal user management (single-company)", () => {
   it("lists users, suspends (revokes sessions + audit), activates, revokes sessions", async () => {
     const admin = await createUser({ username: "root.kelola", platformRole: "SUPER_ADMIN" });
     const target = await createUser({ username: "uji.kelola", password: "Utama1234567" });
+    const org = await createOrganization("Organisasi Uji Pengguna");
+    await addMembership(admin.id, org.id, "OWNER");
+    await addMembership(target.id, org.id, "STAFF");
 
     const jar = new CookieJar();
     expect((await signIn(jar, target.username, target.password)).status).toBe(200);
     expect(await db.session.count({ where: { userId: target.id } })).toBe(1);
 
-    // List view behind /users (change 13b dashboard page). Signing in
-    // auto-assigned the instance organization, so the row carries a membership
-    // (single-company) and its organization role.
-    const listed = await listUsers({ page: 1, pageSize: 10, q: "uji.kelola" });
+    // List view behind /users (change 13b dashboard page), scoped to the
+    // caller's organization (review fix BC-2).
+    const listed = await listUsers({
+      organizationId: org.id,
+      page: 1,
+      pageSize: 10,
+      q: "uji.kelola",
+    });
     expect(listed.total).toBe(1);
     expect(listed.rows[0]?.id).toBe(target.id);
     expect(listed.rows[0]?.membershipCount).toBe(1);
-    expect(listed.rows[0]?.role).toBe("OWNER");
+    expect(listed.rows[0]?.role).toBe("STAFF");
 
-    const malformedPage = await listUsers({ page: Number.NaN, pageSize: 10 });
+    const malformedPage = await listUsers({
+      organizationId: org.id,
+      page: Number.NaN,
+      pageSize: 10,
+    });
     expect(malformedPage.page).toBe(1);
     expect(malformedPage.rows.length).toBeGreaterThan(0);
 
     // Suspend: flag set, sessions revoked server-side, audited, login blocked.
-    await suspendUser(target.id, { actorUserId: admin.id });
+    await suspendUser(target.id, { actorUserId: admin.id, organizationId: org.id });
     const suspended = await db.user.findUnique({ where: { id: target.id } });
     expect(suspended?.status).toBe("SUSPENDED");
     expect(suspended?.banned).toBe(true);
@@ -299,14 +310,14 @@ describe("internal user management (single-company)", () => {
     // Self-suspend is blocked (CONFLICT).
     let selfBlocked: unknown = null;
     try {
-      await suspendUser(admin.id, { actorUserId: admin.id });
+      await suspendUser(admin.id, { actorUserId: admin.id, organizationId: org.id });
     } catch (error) {
       selfBlocked = error;
     }
     expect(isAppError(selfBlocked) && selfBlocked.code === "CONFLICT").toBe(true);
 
     // Activate restores login and is audited.
-    await activateUser(target.id, { actorUserId: admin.id });
+    await activateUser(target.id, { actorUserId: admin.id, organizationId: org.id });
     expect((await signIn(new CookieJar(), target.username, target.password)).status).toBe(200);
     expect(
       await db.auditLog.count({ where: { action: "USER_ACTIVATED", entityId: target.id } }),

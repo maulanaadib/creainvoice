@@ -53,20 +53,28 @@ export async function createInternalUserAction(
 
 export async function suspendInternalUserAction(form: FormData): Promise<ActionResult> {
   return runAction("auth.user-actions", async () => {
-    const { session } = await requireMemberManager();
+    const { session, scope } = await requireMemberManager();
     const userId = formDataString(form, "userId");
     if (!userId) return apiFailure("VALIDATION_ERROR", "User tidak valid.");
-    await suspendUser(userId, { actorUserId: session.user.id, request: await actionRequest() });
+    await suspendUser(userId, {
+      actorUserId: session.user.id,
+      organizationId: scope.organizationId,
+      request: await actionRequest(),
+    });
     return apiOk({});
   });
 }
 
 export async function activateInternalUserAction(form: FormData): Promise<ActionResult> {
   return runAction("auth.user-actions", async () => {
-    const { session } = await requireMemberManager();
+    const { session, scope } = await requireMemberManager();
     const userId = formDataString(form, "userId");
     if (!userId) return apiFailure("VALIDATION_ERROR", "User tidak valid.");
-    await activateUser(userId, { actorUserId: session.user.id, request: await actionRequest() });
+    await activateUser(userId, {
+      actorUserId: session.user.id,
+      organizationId: scope.organizationId,
+      request: await actionRequest(),
+    });
     return apiOk({});
   });
 }

@@ -21,7 +21,7 @@ GA tier: test suite wajib per feature, bukan ditunda ke akhir. Tapi tidak over-t
 - **Terbilang** (feature 04): nol, satu, sebelas, seratus, seribu, satu juta, 2.250.000, 4.500.000, 100.000, 1.001.000, angka besar (miliar). Wajib unit test sesuai contoh master prompt.
 - **Invoice calculation** (feature 04): full tanpa pajak, DP 50%, DP 10%, pelunasan setelah DP, termin, PPN exclusive, PPN inclusive, manual tax, discount, additional charge, rounding. **Tidak boleh ada floating point error** (assert dengan decimal string).
 - **Numbering** (feature 04): roman month (`INV/SB/VII/2026/001`), monthly reset, yearly reset, never reset, duplicate prevention, **concurrency** (parallel issue harus hasilkan nomor unik).
-- **Permission & org isolation** (feature 01): org A tidak baca org B, viewer tidak issue, staff tidak ubah setting sensitif, super admin monitoring + audit.
+- **Permission & org isolation** (feature 01): org A tidak baca org B, viewer tidak issue, staff tidak ubah setting sensitif, owner/admin mengelola pengguna internal + audit.
 - **Snapshot immutability** (feature 05): edit profile/customer/bank, assert invoice issued tidak berubah.
 - **Money invariants** (architecture-context): semua persist `Decimal`, server recalculation.
 

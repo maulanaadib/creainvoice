@@ -57,6 +57,7 @@ Semua nilai di-set di dashboard Coolify, tidak di repo.
 | `APP_URL` | `https://<domain>` | Public base URL |
 | `APP_PORT` | `3000` | |
 | `DATABASE_URL` | `postgresql://<user>:<pass>@postgres:5432/creainvoice?schema=public` | |
+| `POSTGRES_PASSWORD` | `openssl rand -base64 24` | **Wajib** — dipakai service `postgres` dan `DATABASE_URL` app di compose |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` | |
 | `BETTER_AUTH_URL` | `https://<domain>` | Sama dengan APP_URL |
 | `INTERNAL_PDF_SECRET` | `openssl rand -base64 32` | |
@@ -118,8 +119,10 @@ cp .env.example .env.local
 
 # 3. Start postgres — satu instance untuk semua database logis.
 #    Port 127.0.0.1:5432 dipublikasikan oleh service postgres di compose
-#    (tidak ada file compose dev terpisah lagi).
-docker compose up -d postgres
+#    (tidak ada file compose dev terpisah lagi). POSTGRES_PASSWORD wajib;
+#    untuk dev lokal/test nilainya harus sama dengan `tests/test.env`
+#    (default dev: `creainvoice`).
+POSTGRES_PASSWORD=creainvoice docker compose up -d postgres
 
 # 4. Jalankan migration
 npx prisma migrate deploy

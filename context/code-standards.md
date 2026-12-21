@@ -24,7 +24,7 @@
 - **Server actions** boleh untuk form mutation sederhana; service layer masih paling dalam.
 - **`print/invoices/[id]` route internal**: hanya bisa diakses dengan signed short-lived token, bukan cookie session (pdf-service fetch ini).
 - Loading state via `loading.tsx`, error via `error.tsx`, not-found via `not-found.tsx`.
-- **Layout**: root layout (html, theme provider, fonts), `(auth)` group untuk login, `(dashboard)` group untuk app, `admin` segment untuk super admin.
+- **Layout**: root layout (html, theme provider, fonts), `(auth)` group untuk login + halaman akses ditolak, `(dashboard)` group untuk app.
 - **Metadata**: Indonesian title/description per route; `robots.txt` noindex untuk app routes (auth-walled).
 
 ## Styling
@@ -58,7 +58,6 @@ src/
 ├── app/                    # routes (thin)
 │   ├── (auth)/
 │   ├── (dashboard)/
-│   ├── admin/
 │   ├── api/
 │   └── print/
 ├── components/

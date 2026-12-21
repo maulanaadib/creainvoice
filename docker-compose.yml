@@ -19,7 +19,9 @@ services:
     environment:
       POSTGRES_DB: creainvoice
       POSTGRES_USER: creainvoice
-      POSTGRES_PASSWORD: creainvoice
+      # SF-7: required — never a hardcoded credential in the repo. For local
+      # dev/test this must match the password in tests/test.env (creainvoice).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     ports:
       # Loopback host only — dev/test from the host share this instance.
       - "127.0.0.1:5432:5432"
@@ -50,13 +52,13 @@ services:
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://creainvoice:creainvoice@postgres:5432/creainvoice?schema=public
+      DATABASE_URL: postgresql://creainvoice:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/creainvoice?schema=public
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${APP_URL:-http://localhost:3000}
-      # Origins Better Auth trusts for `Origin`-checked POSTs. The SSH tunnel
-      # surfaces as http://localhost:3000 on the client; the LAN IP is the
-      # direct front door. Comma-separated, mirrors better-auth's env var.
-      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.100:3000}
+      # Origins Better Auth trusts for `Origin`-checked POSTs. Comma-separated,
+      # mirrors better-auth's env var; no LAN IP default (SF-7) — add your
+      # actual front door in the deployment env.
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       APP_URL: ${APP_URL:-http://localhost:3000}
       INTERNAL_PDF_SECRET: ${INTERNAL_PDF_SECRET}
       # Renderer PDF runs inside THIS container on the loopback interface —

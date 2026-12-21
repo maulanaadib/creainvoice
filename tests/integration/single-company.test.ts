@@ -12,6 +12,7 @@
 // wiped mid-file.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { isAppError } from "@/lib/errors";
 import { createUserByAdmin } from "@/modules/auth/service";
 import { ensureUserOrganization } from "@/modules/organizations/service";
 import { db } from "@/server/db";
@@ -52,6 +53,29 @@ describe("single organization per instance (change 13b)", () => {
       where: { userId_organizationId: { userId: second.id, organizationId } },
     });
     expect(secondMembership?.role).toBe("STAFF");
+
+    // SF-1 (review fix): joining an EXISTING organization without an explicit
+    // role defaults to STAFF — OWNER is only the bootstrap branch.
+    const third = await createUser({ username: "third.org" });
+    const joinedDefault = await ensureUserOrganization(third.id);
+    expect(joinedDefault.organizationId).toBe(organizationId);
+    const thirdMembership = await db.membership.findUnique({
+      where: { userId_organizationId: { userId: third.id, organizationId } },
+    });
+    expect(thirdMembership?.role).toBe("STAFF");
+    expect(await db.organization.count()).toBe(1);
+
+    // SF-2 (review fix): an unknown organizationId is NOT_FOUND — never a
+    // silent second "Creainvoice" bootstrap.
+    const fourth = await createUser({ username: "fourth.org" });
+    let unknownOrgError: unknown = null;
+    try {
+      await ensureUserOrganization(fourth.id, { organizationId: "org_tidak_ada" });
+    } catch (error) {
+      unknownOrgError = error;
+    }
+    expect(isAppError(unknownOrgError) && unknownOrgError.code === "NOT_FOUND").toBe(true);
+    expect(await db.organization.count()).toBe(1);
   });
 
   it("an internal user created by a manager joins the manager's organization", async () => {

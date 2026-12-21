@@ -24,8 +24,8 @@ export default function ForgotPasswordPage() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          creainvoice tidak mengirim email reset kata sandi. Hubungi super admin
-          atau admin organisasi Anda untuk menyetel ulang kata sandi akun Anda.
+          creainvoice tidak mengirim email reset kata sandi. Hubungi administrator
+          organisasi Anda untuk menyetel ulang kata sandi akun Anda.
           Setelah kata sandi baru diatur, Anda akan diminta menggantinya saat
           masuk berikutnya.
         </p>

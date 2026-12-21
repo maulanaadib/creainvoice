@@ -150,7 +150,7 @@ export const READ_ACTIONS: readonly PermissionAction[] = [
 ];
 
 export const ORG_SUSPENDED_MESSAGE =
-  "Organisasi ini ditangguhkan oleh super admin. Aksi baru tidak diizinkan.";
+  "Organisasi ini ditangguhkan oleh administrator. Aksi baru tidak diizinkan.";
 
 /** True when the context belongs to a suspended organization. */
 export function isOrgSuspended(ctx: PermissionContext): boolean {

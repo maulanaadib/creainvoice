@@ -54,6 +54,7 @@ A feature touches one module; crossing two is a scope split, bukan design choice
 ## Dependency Direction
 
 - `app/` (routes) → `modules/` (service) → `lib/` + `server/` (infra) → prisma client.
+- **Pengecualian bernama (change 13c):** `lib/action.ts` mengimpor `modules/organizations/service` (`requireActiveOrgScope`) karena file itu adalah *server-action boundary glue* yang sengaja menjadi satu-satunya tempat resolusi `serviceContext()` (session → active-org scope → audit request). Bukan arah umum `lib/` → `modules/`; jangan menambah impor `modules/` lain dari `lib/`.
 - `components/` stateless presentational, menerima props, tidak impor modul internal.
 - Tidak ada cycle. Tidak ada modul mengimpor internal modul lain kecuali cross-cutting yang sudah disebut.
 - Client component (`'use client'`) tidak boleh impor prisma atau service layer server-only.

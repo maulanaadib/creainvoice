@@ -45,6 +45,7 @@ describe("OWNER", () => {
     expect(can("report.view", ctx)).toBe(true);
     expect(can("org.settings.update", ctx)).toBe(true);
     expect(can("org.member.invite", ctx)).toBe(true);
+    expect(can("org.member.update", ctx)).toBe(true);
     expect(can("delete_org", ctx)).toBe(true);
     expect(can("transfer_ownership", ctx)).toBe(true);
   });
@@ -66,6 +67,7 @@ describe("ADMIN", () => {
     expect(can("report.view", ctx)).toBe(true);
     expect(can("org.settings.update", ctx)).toBe(true);
     expect(can("org.member.invite", ctx)).toBe(true);
+    expect(can("org.member.update", ctx)).toBe(true);
     expect(can("org.member.remove", ctx)).toBe(true);
     expect(can("delete_org", ctx)).toBe(false);
     expect(can("transfer_ownership", ctx)).toBe(false);
@@ -105,6 +107,7 @@ describe("STAFF", () => {
     expect(can("payment.override", ctx)).toBe(false);
     expect(can("org.settings.update", ctx)).toBe(false);
     expect(can("org.member.invite", ctx)).toBe(false);
+    expect(can("org.member.update", ctx)).toBe(false);
     expect(can("delete_org", ctx)).toBe(false);
   });
 });
@@ -131,6 +134,7 @@ describe("VIEWER", () => {
     expect(can("report.view", ctx)).toBe(false);
     expect(can("org.settings.update", ctx)).toBe(false);
     expect(can("org.member.invite", ctx)).toBe(false);
+    expect(can("org.member.update", ctx)).toBe(false);
     expect(can("delete_org", ctx)).toBe(false);
     expect(can("transfer_ownership", ctx)).toBe(false);
   });
@@ -198,7 +202,7 @@ describe("suspended organization (feature 09, ratified rule)", () => {
     expect(isAppError(caught)).toBe(true);
     expect((caught as AppError).code).toBe("FORBIDDEN");
     expect((caught as AppError).message).toBe(
-      "Organisasi ini ditangguhkan oleh super admin. Aksi baru tidak diizinkan.",
+      "Organisasi ini ditangguhkan oleh administrator. Aksi baru tidak diizinkan.",
     );
     // A read still passes through untouched.
     expect(() => assertCan("invoice.view", suspended("VIEWER"))).not.toThrow();
