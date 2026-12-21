@@ -237,3 +237,10 @@ Manifest bundle konteks — diverifikasi terhadap disk saat perubahan 13a disiap
 - `context/debt.md` — will appear when used — /selcy-debt
 - `context/debug-log.md` — will appear when used — /selcy-debug
 - `context/.reviews/` — exists — /selcy-check review
+
+## Models
+
+- runner: native-subagent (opencode, host t3code)
+- build: selcy-builder subagent (host-assigned model)
+- review: selcy-reviewer subagent, distinct from build (milestone review stamped Reviewer-Model: omniroute/claude-code-v4.1-flash)
+- test: native-subagent (host-assigned model)
