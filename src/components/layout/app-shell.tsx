@@ -17,7 +17,6 @@ import {
 } from "@/components/layout/nav-config";
 import { GuardedLink, NavigationBlockerProvider, useNavigationBlocker } from "@/components/layout/navigation-blocker";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { WorkspaceSwitcher, type WorkspaceOption } from "@/components/layout/workspace-switcher";
 import { toast } from "@/components/ui/toast";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -42,22 +41,14 @@ export interface ShellUser {
   name: string;
   username: string | null;
   email: string;
-  platformRole: string;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   invoices: "Invoice",
   profiles: "Profil Invoice",
-  onboarding: "Onboarding",
-  admin: "Administrator",
   users: "Pengguna",
-  organizations: "Organisasi",
   "change-password": "Ubah Kata Sandi",
-  "pdf-jobs": "Job PDF",
-  "audit-logs": "Log Audit",
-  storage: "Penyimpanan",
-  system: "Kesehatan Sistem",
   settings: "Pengaturan",
 };
 
@@ -67,18 +58,16 @@ function breadcrumbLabel(segment: string): string {
 }
 
 function NavList({
-  isSuperAdmin,
   visibility,
   onNavigate,
 }: {
-  isSuperAdmin: boolean;
   visibility: NavVisibility;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   return (
     <nav className="flex flex-col gap-6 px-3 py-4">
-      {NAV_GROUPS.filter((group) => !group.adminOnly || isSuperAdmin).map((group) => (
+      {NAV_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-1">
           <p className="px-3 pb-1.5 text-xs font-medium tracking-widest text-muted-foreground uppercase">
             {group.title}
@@ -214,21 +203,17 @@ function UserMenu({ user }: { user: ShellUser }) {
 
 export function AppShell({
   user,
-  memberships,
-  activeOrganizationId,
+  organizationName,
   navVisibility,
   children,
 }: {
   user: ShellUser;
-  memberships: WorkspaceOption[];
-  activeOrganizationId: string | null;
+  /** Change 13b: the single organization's name, shown as static text. */
+  organizationName: string | null;
   /** Permission flags for the gated sidebar entries (resolved server-side). */
   navVisibility: NavVisibility;
-  /** Feature 09: render the panel's own sidebar instead of the workspace nav. */
-  adminNav?: boolean;
   children: React.ReactNode;
 }) {
-  const isSuperAdmin = user.platformRole === "SUPER_ADMIN";
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const pathname = usePathname();
   const brandHref = "/dashboard";
@@ -238,8 +223,8 @@ export function AppShell({
   // Frame 06/07: a fixed bottom tab bar on mobile with the three primary
   // destinations (permission-aware — the same visibility flags as the
   // sidebar). Hidden on the invoice editor (its own tabs own the screen).
-  const visiblePrimaryLinks = NAV_GROUPS.filter((group) => !group.adminOnly).flatMap(
-    (group) => visibleLinks(group.links, navVisibility),
+  const visiblePrimaryLinks = NAV_GROUPS.flatMap((group) =>
+    visibleLinks(group.links, navVisibility),
   );
   const primaryTabs = ["dashboard", "invoices", "payments", "customers"]
     .map((segment) =>
@@ -259,7 +244,7 @@ export function AppShell({
           </GuardedLink>
         </div>
         <div className="flex flex-1 flex-col overflow-y-auto py-3">
-          <NavList isSuperAdmin={isSuperAdmin} visibility={navVisibility} />
+          <NavList visibility={navVisibility} />
         </div>
       </aside>
 
@@ -277,7 +262,6 @@ export function AppShell({
                 <SheetTitle>creainvoice</SheetTitle>
               </SheetHeader>
               <NavList
-                isSuperAdmin={isSuperAdmin}
                 visibility={navVisibility}
                 onNavigate={() => setMobileOpen(false)}
               />
@@ -287,11 +271,15 @@ export function AppShell({
           <Breadcrumb />
 
           <div className="ml-auto flex items-center gap-2">
-            <CommandPalette navVisibility={navVisibility} isSuperAdmin={isSuperAdmin} />
-            <WorkspaceSwitcher
-              memberships={memberships}
-              activeOrganizationId={activeOrganizationId}
-            />
+            <CommandPalette navVisibility={navVisibility} />
+            {organizationName ? (
+              <span
+                className="hidden max-w-40 truncate text-sm text-muted-foreground sm:inline"
+                data-testid="organization-name"
+              >
+                {organizationName}
+              </span>
+            ) : null}
             <ThemeToggle />
             <UserMenu user={user} />
           </div>

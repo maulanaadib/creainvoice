@@ -1,7 +1,8 @@
 // src/app/api/organizations/[id]/route.ts
 // Org-scoped read (feature 01): returns 404 for any organization that is not
-// the caller's ACTIVE workspace — the 404 IDOR guard required by the spec.
-// Super admins may read any organization (documented invariant exception).
+// the caller's ACTIVE organization — the 404 IDOR guard required by the spec.
+// Change 13b: single-company instance, so there is no super-admin bypass and
+// no second organization to read; membership scope is the only access path.
 
 import { apiOk, withErrorHandler } from "@/lib/api-response";
 import { getOrganizationDetail } from "@/modules/organizations/service";

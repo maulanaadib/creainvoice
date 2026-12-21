@@ -1,8 +1,9 @@
 // tests/integration/audit-actions.test.ts — feature 11A Check When Done at
 // the service layer, against the test database:
-//   - "Audit log viewer feature 09 menampilkan semua action dengan filter" —
-//     every AuditAction enum value passes the viewer's filter pipeline
-//     (listAdminAuditLogs → adminAuditQuerySchema → query) without error
+//   - every AuditAction enum value can be queried as an audit filter without
+//     error (change 13b: the super-admin audit viewer was removed; the audit
+//     table is still the activity trail the dashboard reads, so the filter
+//     contract is verified against the database directly)
 //   - "Audit metadata tidak mengandung password/token/rekening lengkap
 //     (verifikasi sample 10 log terbaru)" — 10 rows written through the REAL
 //     audit write helper (logAudit → sanitizeMetadata) come back from the
@@ -14,25 +15,18 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "@/modules/audit/service";
-import { listAdminAuditLogs, type AdminContext } from "@/modules/admin/service";
 import { db } from "@/server/db";
 import { resetDatabase } from "../factories";
-
-const adminCtx: AdminContext = {
-  platformRole: "SUPER_ADMIN",
-  actorUserId: "audit-11a-verifier",
-};
 
 beforeAll(async () => {
   await resetDatabase();
 });
 
-describe("audit log viewer accepts every AuditAction as a filter", () => {
-  it("runs the viewer query for each enum value (the dropdown lists them all)", async () => {
+describe("every AuditAction is a valid filter over the audit table", () => {
+  it("queries each enum value without error", async () => {
     for (const action of Object.values(AuditAction)) {
-      const page = await listAdminAuditLogs(adminCtx, { action });
-      expect(page.total).toBeGreaterThanOrEqual(0);
-      expect(page.rows.every((row) => row.action === action)).toBe(true);
+      const rows = await db.auditLog.findMany({ where: { action }, take: 5 });
+      expect(rows.every((row) => row.action === action)).toBe(true);
     }
   });
 });

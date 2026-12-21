@@ -166,7 +166,19 @@ test.describe("invoice PDF end-to-end (fitur 06)", () => {
 
     // The worker polls every 5s; pdf-service renders with Chromium. The card
     // must flip from the honest queue state to a REAL file.
-    await expect(page.getByText("PDF siap", { exact: true })).toBeVisible({ timeout: 90_000 });
+    //
+    // The detail page is `force-dynamic` and does NOT auto-refresh (feature 06
+    // behavior), so waiting on the DOM forever would sit on the stale "PDF
+    // menunggu" render even after the file exists. Poll the JOB (source of
+    // truth), then reload to render the committed state.
+    await expect
+      .poll(async () => (await db.pdfJob.findFirst({ where: { invoiceId } }))?.status, {
+        timeout: 90_000,
+        message: "the worker must finish the PdfJob",
+      })
+      .toBe("SUCCESS");
+    await page.reload();
+    await expect(page.getByText("PDF siap", { exact: true })).toBeVisible({ timeout: 30_000 });
     const expectedFilename = `${invoiceNumber.replace(/\//g, "-")}.pdf`;
     await expect(page.getByText(expectedFilename, { exact: true })).toBeVisible();
     const downloadButton = page.getByTestId("download-pdf");

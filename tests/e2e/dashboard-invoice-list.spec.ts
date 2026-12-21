@@ -74,7 +74,13 @@ function draftFor(customerId: string, unitPrice: string, description: string) {
     billingMode: "PERCENT",
     billingPercent: "100",
     invoiceDate: "2026-10-01",
-    dueDate: "2026-10-31",
+    // Far-future due date, deliberately: this fixture exercises list
+    // filter/pagination/row actions, NOT overdue handling. A fixed past date
+    // (it used to be "2026-10-31") silently turns every issued row into the
+    // read-time OVERDUE status once the calendar passes it, so `?status=ISSUED`
+    // correctly stopped returning them and this spec failed on its own clock.
+    // Kept date-independent so it can never rot again.
+    dueDate: "2099-12-31",
     items: [{ description, quantity: "1", unit: "Paket", unitPrice }],
   } as InvoiceDraftFormOutput;
 }

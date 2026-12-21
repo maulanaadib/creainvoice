@@ -1,8 +1,11 @@
 // tests/integration/proxy.test.ts
-// Feature 01 "Check When Done" — route protection in src/proxy.ts (Next 16's
-// middleware): anonymous users are redirected to /login with ?next=, signed-in
-// users are kept off /login, mustChangePassword forces /change-password before
-// anything else, and /admin/* is SUPER_ADMIN-only.
+// Change 13b contract for src/proxy.ts (Next 16's middleware): anonymous users
+// are redirected to /login with ?next=, signed-in users are kept off /login,
+// mustChangePassword forces /change-password before anything else, public
+// pages (/privacy, /terms) stay open, the onboarding gate is GONE (an
+// un-onboarded user reaches the dashboard directly), and the removed
+// /admin/* + /onboarding surfaces are no longer special-cased by the proxy —
+// they fall through to the App Router's 404.
 
 import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -13,10 +16,8 @@ import { CookieJar, signIn } from "../helpers/auth";
 
 let regularUser: TestUser;
 let forcedChangeUser: TestUser;
-let superAdmin: TestUser;
 let regularJar: CookieJar;
 let forcedJar: CookieJar;
-let adminJar: CookieJar;
 
 function req(path: string, jar?: CookieJar): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, {
@@ -43,10 +44,8 @@ beforeAll(async () => {
   await resetDatabase();
   regularUser = await createUser({ username: "proxy.user" });
   forcedChangeUser = await createUser({ username: "proxy.forced", mustChangePassword: true });
-  superAdmin = await createUser({ username: "proxy.root", platformRole: "SUPER_ADMIN" });
   regularJar = await login(regularUser);
   forcedJar = await login(forcedChangeUser);
-  adminJar = await login(superAdmin);
 });
 
 beforeEach(() => {
@@ -66,31 +65,38 @@ describe("anonymous requests", () => {
     expect(locationOf(adminRes)).toContain("/login");
   });
 
-  it("lets anonymous visitors onto the public auth pages", async () => {
+  it("lets anonymous visitors onto the public auth pages and legal pages", async () => {
     const loginPage = await proxy(req("/login"));
     expect(isNext(loginPage)).toBe(true);
 
     const forgot = await proxy(req("/forgot-password"));
     expect(isNext(forgot)).toBe(true);
+
+    expect(isNext(await proxy(req("/privacy")))).toBe(true);
+    expect(isNext(await proxy(req("/terms")))).toBe(true);
   });
 });
 
 describe("signed-in regular user", () => {
-  it("reaches the dashboard but not /admin or /login", async () => {
+  it("reaches the dashboard but not /login", async () => {
     expect(isNext(await proxy(req("/dashboard", regularJar)))).toBe(true);
-
-    const adminRes = await proxy(req("/admin/users", regularJar));
-    expect(adminRes.status).toBe(307);
-    expect(locationOf(adminRes)).toContain("/unauthorized");
 
     const loginRes = await proxy(req("/login", regularJar));
     expect(loginRes.status).toBe(307);
     expect(locationOf(loginRes)).toContain("/dashboard");
   });
+
+  it("does not special-case the removed /admin and /onboarding surfaces (App Router 404s them)", async () => {
+    // Change 13b: no redirect gate for these paths — the routes do not exist,
+    // so the proxy passes them through and Next answers 404.
+    expect(isNext(await proxy(req("/admin", regularJar)))).toBe(true);
+    expect(isNext(await proxy(req("/admin/users", regularJar)))).toBe(true);
+    expect(isNext(await proxy(req("/onboarding", regularJar)))).toBe(true);
+  });
 });
 
 describe("forced password change", () => {
-  it("locks every route — including /login and /admin — behind /change-password", async () => {
+  it("locks every route — including /login and removed paths — behind /change-password", async () => {
     const dashboard = await proxy(req("/dashboard", forcedJar));
     expect(dashboard.status).toBe(307);
     expect(locationOf(dashboard)).toContain("/change-password");
@@ -108,7 +114,7 @@ describe("forced password change", () => {
   });
 });
 
-describe("onboarding gate (feature 02)", () => {
+describe("no onboarding gate (change 13b)", () => {
   let newbie: TestUser;
   let newbieJar: CookieJar;
   let forcedNewbie: TestUser;
@@ -125,42 +131,18 @@ describe("onboarding gate (feature 02)", () => {
     forcedNewbieJar = await login(forcedNewbie);
   });
 
-  it("bounces an unfinished user from /dashboard to /onboarding", async () => {
-    const res = await proxy(req("/dashboard", newbieJar));
-    expect(res.status).toBe(307);
-    expect(locationOf(res)).toContain("/onboarding");
+  it("lets an un-onboarded user reach the dashboard directly (no /onboarding redirect)", async () => {
+    expect(isNext(await proxy(req("/dashboard", newbieJar)))).toBe(true);
   });
 
-  it("lets an unfinished user onto /onboarding", async () => {
+  it("does not redirect a finished user away from the removed /onboarding route", async () => {
+    expect(isNext(await proxy(req("/onboarding", regularJar)))).toBe(true);
     expect(isNext(await proxy(req("/onboarding", newbieJar)))).toBe(true);
   });
 
-  it("keeps a finished user off /onboarding (back to the dashboard)", async () => {
-    const res = await proxy(req("/onboarding", regularJar));
-    expect(res.status).toBe(307);
-    expect(locationOf(res)).toContain("/dashboard");
-  });
-
-  it("keeps the super admin off /onboarding", async () => {
-    const res = await proxy(req("/onboarding", adminJar));
-    expect(res.status).toBe(307);
-    expect(locationOf(res)).toContain("/dashboard");
-  });
-
-  it("mustChangePassword still wins first for an unfinished user", async () => {
+  it("mustChangePassword still wins first", async () => {
     const toDashboard = await proxy(req("/dashboard", forcedNewbieJar));
     expect(toDashboard.status).toBe(307);
     expect(locationOf(toDashboard)).toContain("/change-password");
-
-    const toOnboarding = await proxy(req("/onboarding", forcedNewbieJar));
-    expect(toOnboarding.status).toBe(307);
-    expect(locationOf(toOnboarding)).toContain("/change-password");
-  });
-});
-
-describe("super admin", () => {
-  it("passes the /admin gate", async () => {
-    expect(isNext(await proxy(req("/admin/users", adminJar)))).toBe(true);
-    expect(isNext(await proxy(req("/admin/organizations", adminJar)))).toBe(true);
   });
 });

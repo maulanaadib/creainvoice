@@ -2,32 +2,33 @@
 
 ## Overview
 
-**creainvoice** adalah platform invoice self-hosted multi-tenant untuk membuat, mengelola, dan mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan live preview A4 dan ekspor PDF. Dibangun untuk pemakaian internal multi-organization terlebih dahulu, dirancang untuk bisa dipublikasikan sebagai SaaS self-hosted.
+**creainvoice** adalah aplikasi invoice self-hosted **satu perusahaan** (single-company) untuk membuat, mengelola, dan mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan live preview A4 dan ekspor PDF. Setiap instance melayani satu organisasi; skema organization/membership dipertahankan untuk scoping dan otorisasi, tetapi tidak ada permukaan multi-tenant (pemilih workspace, panel super admin lintas organisasi).
 
 ## Goals
 
 - Membuat invoice 4 jenis (DP, Pelunasan, Full, Termin) dengan perhitungan otomatis yang akurat secara hukum pajak Indonesia (PPN exclusive/inclusive/manual, terbilang Bahasa Indonesia).
-- Multi-tenant: beberapa perusahaan dapat memakai instance yang sama tanpa bocor data antar organization.
+- Satu perusahaan per instance: satu organisasi, otorisasi per peran di service layer, tanpa permukaan platform multi-tenant.
 - Hasil akhir terlihat seperti aplikasi bisnis sungguhan, bukan demo AI: setiap tombol benar-benar bekerja, PDF profesional siap kirim.
 - Self-hosted sepenuhnya via Docker Compose di Coolify, termasuk backup/restore.
 
 ## Core User Flow
 
-1. Super admin login, membuat user dengan temporary password.
-2. User login (username atau email), dipaksa ganti password, lalu onboarding: buat/pilih organization, isi profil invoice, upload logo, atur nomor invoice, meterai, rekening, penanda tangan.
+1. Pengelola (Owner/Admin) login, membuat akun pengguna internal lain dari halaman Pengguna (kata sandi sementara).
+2. User login (username atau email), dipaksa ganti password, lalu **langsung masuk dashboard** — organisasi tunggal instance ini diisi otomatis. Profil invoice, rekening bank, dan penanda tangan diisi dari halaman pengaturan yang ada (`/profiles`, `/bank-accounts`, `/signers`).
 3. User membuat customer + PIC, dan/atau project/PO sebagai dasar penagihan.
 4. User membuat invoice di editor split-screen (kiri form, kanan live preview A4): pilih profile, jenis penagihan, customer, item pekerjaan, pajak, rekening, meterai.
 5. User menerbitkan invoice: nomor final dialokasikan, snapshot disimpan, data dikunci, PDF resmi dibuat oleh pdf-service.
 6. User mengunduh PDF, mencatat pembayaran, status berubah (SENT/PARTIALLY_PAID/PAID), bisa revisi atau batalkan.
-7. Super admin memantau seluruh aktivitas via panel admin + audit log.
+7. Aktivitas tercatat di audit log (timeline dashboard); tidak ada panel admin lintas organisasi.
 
 ## Features
 
 **Foundation**
 
 - Autentikasi (login username/email + password, no public registration, rate limit, lockout, force password change)
-- Multi-tenant organization + membership dengan role (OWNER, ADMIN, STAFF, VIEWER)
-- Onboarding wizard 12 langkah + invoice profile (logo, warna brand, nomor invoice, meterai)
+- Satu organization per instance + membership dengan role (OWNER, ADMIN, STAFF, VIEWER); organisasi aktif diisi otomatis
+- Invoice profile (logo, warna brand, nomor invoice, meterai) dikelola dari halaman pengaturan
+- Pengelolaan pengguna internal dari dashboard (buat akun, nonaktifkan/aktifkan)
 - Customer & PIC, Project/PO reference
 
 **Invoice engine**
@@ -54,14 +55,13 @@
 - Dashboard cards + grafik ringkas tagihan vs pembayaran
 - Invoice list server-side (pagination, search, filter, sort, row actions)
 - Bank account (encrypt at rest, masked) + signer management
-- Super admin panel (users, organizations, invoices, PDF jobs, audit logs, storage, system health)
-- Audit log 22 action
+- Audit log 22+ action (emit point di service layer)
 
 ## Scope
 
 ### In Scope
 
-- Seluruh acceptance criteria master prompt bagian 35 (40 poin): Docker Compose sehat, migration + seed, login multi-user, org isolation, onboarding, invoice 4 jenis, kalkulasi server benar, terbilang benar, PDF A4 multi-page, revision, pembayaran, admin monitoring, audit log, backup/restore, lint/typecheck/test/build lulus.
+- Seluruh acceptance criteria master prompt bagian 35 (40 poin, disesuaikan ke single-company): Docker Compose sehat, migration + seed, login pengguna internal, otorisasi per peran, invoice 4 jenis, kalkulasi server benar, terbilang benar, PDF A4 multi-page, revision, pembayaran, audit log, backup/restore, lint/typecheck/test/build lulus.
 - UI Bahasa Indonesia, locale id-ID, timezone Asia/Jakarta (DB UTC).
 - Dark + light mode (print selalu light), template Corporate Blue.
 - Deployment Docker Compose di Coolify (app + postgres + pdf-service, optional cloudflared).
@@ -73,7 +73,7 @@
 - **Multi-currency** — dukungan awal IDR; struktur kode extensible tapi tidak ada currency lain di MVP.
 - **Product analytics** — hanya error tracking (GlitchTip).
 - **E-meterai resmi** — aplikasi hanya mengatur layout placeholder, bukan pembubuhan e-meterai resmi.
-- **Billing SaaS / monetisasi** — belum; struktur multi-tenant siap, tidak ada payment gateway.
+- **Billing SaaS / monetisasi / multi-tenant SaaS** — tidak ada; produk adalah aplikasi satu perusahaan per instance, tanpa payment gateway.
 - **Internationalization** — hardcode id-ID untuk MVP.
 - **Public API / realtime collaboration / offline support** — tidak ada.
 - **Email notification** — defer.

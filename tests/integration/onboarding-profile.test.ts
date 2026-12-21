@@ -26,13 +26,6 @@ import {
   saveBankAccount,
   toBankAccountView,
 } from "@/modules/bank-accounts/service";
-import {
-  advanceOnboardingStep,
-  clampStep,
-  completeOnboarding,
-  getOnboardingState,
-  ONBOARDING_TOTAL_STEPS,
-} from "@/modules/onboarding/service";
 import { listSigners, saveSigner, toSignerView } from "@/modules/signers/service";
 import { db } from "@/server/db";
 import type { OrganizationRole } from "@prisma/client";
@@ -478,42 +471,6 @@ describe("logo upload lifecycle", () => {
   });
 });
 
-describe("onboarding state machine (resume + complete)", () => {
-  it("resumes from the furthest step and never rewinds", async () => {
-    const user = await createUser({ username: "ob.resume", onboardingComplete: false });
-    expect(await getOnboardingState(user.id)).toEqual({ complete: false, step: 1 });
-
-    await advanceOnboardingStep(user.id, 5);
-    expect((await getOnboardingState(user.id)).step).toBe(5);
-
-    // Navigating Back in the wizard does not move the server resume point.
-    await advanceOnboardingStep(user.id, 3);
-    expect((await getOnboardingState(user.id)).step).toBe(5);
-
-    await advanceOnboardingStep(user.id, 99);
-    expect((await getOnboardingState(user.id)).step).toBe(ONBOARDING_TOTAL_STEPS);
-
-    expect(clampStep(0)).toBe(1);
-    expect(clampStep(4.7)).toBe(4);
-    expect(clampStep(Number.NaN)).toBe(1);
-  });
-
-  it("flips complete on finish and no-ops later advances", async () => {
-    const user = await createUser({ username: "ob.finish", onboardingComplete: false });
-    await advanceOnboardingStep(user.id, 7);
-    expect((await getOnboardingState(user.id)).step).toBe(7);
-
-    const done = await completeOnboarding(user.id);
-    expect(done).toEqual({ complete: true, step: ONBOARDING_TOTAL_STEPS });
-
-    const row = await db.user.findUnique({
-      where: { id: user.id },
-      select: { onboardingComplete: true, onboardingStep: true },
-    });
-    expect(row?.onboardingComplete).toBe(true);
-
-    const after = await advanceOnboardingStep(user.id, 3);
-    expect(after).toEqual({ complete: true, step: ONBOARDING_TOTAL_STEPS });
-    expect((await getOnboardingState(user.id)).complete).toBe(true);
-  });
-});
+// Change 13b: the onboarding state machine (12-step wizard) was removed; the
+// single-company first-login path is covered by the organizations tests
+// (ensureUserOrganization / ensureActiveOrganizationId) and the proxy test.

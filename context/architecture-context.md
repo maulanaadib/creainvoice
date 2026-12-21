@@ -42,11 +42,11 @@
 ## Auth and Collaboration Model
 
 - **Identity**: Better Auth user, login dengan username **atau** email + password. Public registration dimatikan.
-- **Platform role**: `SUPER_ADMIN` — dapat lihat seluruh user, organization, invoice (untuk support), audit log platform. Setiap aksi super admin tercatat.
+- **Single-company (change 13b)**: satu instance melayani **satu organisasi**. Tidak ada boundary platform (panel super admin lintas organisasi, pemilih workspace, wizard onboarding) — kolom `platformRole` tetap ada di skema untuk kompatibilitas data tetapi tidak dipakai di UI dan tidak memberi bypass otorisasi.
 - **Organization role**: `OWNER`, `ADMIN`, `STAFF`, `VIEWER` via Membership.
 - **Scoping**: setiap query/mutation bisnis WAJIB di-scope oleh `organizationId` dari session membership aktif. Tidak ada query bisnis tanpa org scope. Cegah IDOR: id resource yang direquest diverifikasi kepemilikannya.
 - **Session**: cookie HttpOnly, Secure di production, SameSite. Remember session opsional.
-- **Workspace switcher**: user dengan multiple membership dapat switch organization aktif di session.
+- **Organisasi aktif implisit**: `session.activeOrganizationId` diisi otomatis dengan organisasi milik pengguna (satu-satunya) saat resolusi scope/login — tidak ada pemilih workspace. Membership tetap di-re-validasi setiap read (fail closed).
 
 ## Invariants
 
@@ -56,7 +56,7 @@
 4. **Snapshot immutability.** Saat ISSUED, snapshot (issuer, customer, contact, bank, signer, calculation, template) disimpan. Edit profile/customer/bank kemudian tidak mengubah invoice issued.
 5. **Invoice issued tidak bisa diedit diam-diam.** Edit hanya via Create Revision (invoice lama → REVISED, draft baru dengan relasi parent).
 6. **Draft tidak dihitung sebagai tagihan.** `previouslyBilled` hanya menghitung invoice ISSUED yang tidak CANCELLED dan tidak REVISED.
-7. **Org isolation.** Tidak ada query lintas organization untuk data bisnis. Super admin adalah satu-satunya pengecualian, dan setiap view-nya teraudit.
+7. **Org isolation.** Tidak ada query lintas organization untuk data bisnis, dan tidak ada bypass platform — kepemilikan resource diverifikasi terhadap org scope di service layer (IDOR → NOT_FOUND).
 8. **Timestamp UTC.** DB menyimpan UTC; tampilan dan laporan pakai Asia/Jakarta, locale id-ID.
 9. **PDF official tidak di-render ulang dengan profile terbaru.** PDF resmi disimpan file; perubahan template tidak mengubah PDF lama.
 10. **No public PDF service.** Renderer PDF berjalan sebagai proses lokal di container app dan listen hanya di `127.0.0.1:3001` (loopback container; port tidak pernah dipublikasikan ke host). Request ditandatangani `INTERNAL_PDF_SECRET` dengan masa kedaluwarsa pendek.

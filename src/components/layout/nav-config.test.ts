@@ -1,9 +1,8 @@
-// Unit tests: feature 09 sidebar source of truth (src/components/layout/nav-config.ts).
-// Two contracts matter here: (1) every href resolves to a REAL page — the
-// non-negotiable "no placeholder links" rule, checked against the App Router
-// tree so a link can never ship pointing at a route that does not exist — and
-// (2) the admin-only activation logic that decides which link is highlighted
-// in the super-admin sidebar.
+// Unit tests: sidebar source of truth (src/components/layout/nav-config.ts).
+// Contracts: (1) every href resolves to a REAL page — the non-negotiable "no
+// placeholder links" rule, checked against the App Router tree — and (2)
+// permission-gated entries are revealed only by their visibility flag.
+// Change 13b: the admin-only platform group is gone; single-company sidebar.
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +19,7 @@ const ALL_VISIBLE: NavVisibility = {
   projects: true,
   bankAccounts: true,
   signers: true,
+  users: true,
 };
 const NONE_VISIBLE: NavVisibility = {
   payments: false,
@@ -27,6 +27,7 @@ const NONE_VISIBLE: NavVisibility = {
   projects: false,
   bankAccounts: false,
   signers: false,
+  users: false,
 };
 
 /**
@@ -59,52 +60,28 @@ describe("nav targets", () => {
   it("found the route tree to check against", () => {
     // Guards the check itself: an empty set would make every href "missing".
     expect(ROUTES.has("/dashboard")).toBe(true);
-    expect(ROUTES.has("/admin")).toBe(true);
+    expect(ROUTES.has("/users")).toBe(true);
   });
 
-  it("every workspace link points at a real route", () => {
-    for (const group of NAV_GROUPS.filter((entry) => !entry.adminOnly)) {
+  it("every sidebar link points at a real route", () => {
+    for (const group of NAV_GROUPS) {
       for (const link of group.links) {
         expect({ href: link.href, exists: ROUTES.has(link.href) }).toEqual({
           href: link.href,
           exists: true,
         });
+        expect(link.label.length).toBeGreaterThan(0);
+        expect(link.icon).toBeDefined();
       }
     }
   });
 
-  for (const group of NAV_GROUPS.filter((entry) => entry.adminOnly)) {
-    for (const link of group.links) {
-      expect(link.href.startsWith("/admin")).toBe(true);
-      expect({ href: link.href, exists: ROUTES.has(link.href) }).toEqual({
-        href: link.href,
-        exists: true,
-      });
-      expect(link.label.length).toBeGreaterThan(0);
-      expect(link.icon).toBeDefined();
-    }
-  }
-
-  it("keeps every admin panel page reachable from the admin sidebar", () => {
-    // Every top-level feature-09 page that exists in the router must be linked
-    // from the sidebar — a page nobody can navigate to is a dead end. Dynamic
-    // detail pages (`[id]`) are reached from their list, not from the sidebar.
-    const linked = new Set(
-      NAV_GROUPS.filter((group) => group.adminOnly).flatMap((group) => group.links.map((link) => link.href)),
-    );
-    const adminRoutes = [...ROUTES].filter(
-      (route) => route.startsWith("/admin") && !route.includes("["),
-    );
-    expect(adminRoutes.length).toBeGreaterThanOrEqual(9);
-    for (const route of adminRoutes) {
-      expect(linked.has(route)).toBe(true);
-    }
-  });
-
-  it("marks exactly one group as admin-only", () => {
-    const adminGroups = NAV_GROUPS.filter((group) => group.adminOnly);
-    expect(adminGroups.length).toBe(1);
-    expect(adminGroups[0]?.links.every((link) => link.href.startsWith("/admin"))).toBe(true);
+  it("has no link to removed platform-admin or onboarding routes", () => {
+    const hrefs = NAV_GROUPS.flatMap((group) => group.links.map((link) => link.href));
+    expect(hrefs.some((href) => href.startsWith("/admin"))).toBe(false);
+    expect(hrefs.some((href) => href.startsWith("/onboarding"))).toBe(false);
+    expect(ROUTES.has("/admin")).toBe(false);
+    expect(ROUTES.has("/onboarding")).toBe(false);
   });
 });
 
@@ -118,14 +95,21 @@ describe("visibleLinks", () => {
     expect(hrefs).not.toContain("/payments");
     expect(hrefs).not.toContain("/customers");
     expect(hrefs).not.toContain("/projects");
-    // Feature 10: bank/signer links follow their view permissions too.
     expect(hrefs).not.toContain("/bank-accounts");
     expect(hrefs).not.toContain("/signers");
+    expect(hrefs).not.toContain("/users");
   });
 
   it("reveals each gated entry only when its flag turns on", () => {
     expect(visibleLinks(NAV_GROUPS[0]!.links, ALL_VISIBLE).map((link) => link.href)).toEqual(
-      expect.arrayContaining(["/payments", "/customers", "/projects", "/bank-accounts", "/signers"]),
+      expect.arrayContaining([
+        "/payments",
+        "/customers",
+        "/projects",
+        "/bank-accounts",
+        "/signers",
+        "/users",
+      ]),
     );
     const onlyPayments: NavVisibility = {
       payments: true,
@@ -133,6 +117,7 @@ describe("visibleLinks", () => {
       projects: false,
       bankAccounts: false,
       signers: false,
+      users: false,
     };
     const hrefs = visibleLinks(NAV_GROUPS[0]!.links, onlyPayments).map((link) => link.href);
     expect(hrefs).toContain("/payments");
@@ -140,6 +125,6 @@ describe("visibleLinks", () => {
     expect(hrefs).not.toContain("/projects");
     expect(hrefs).not.toContain("/bank-accounts");
     expect(hrefs).not.toContain("/signers");
+    expect(hrefs).not.toContain("/users");
   });
 });
-

@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlusIcon } from "lucide-react";
-import { PROJECTS_PAGE_SIZE } from "@/modules/admin/constants";
+import { PROJECTS_PAGE_SIZE } from "@/lib/page-size";
 import { ProjectsTable } from "@/components/tables/projects-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

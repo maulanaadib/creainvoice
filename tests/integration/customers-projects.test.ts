@@ -716,7 +716,7 @@ describe("invoice prefill hook (feature 04 preparation)", () => {
 
 describe("seed (prisma/seed.mjs)", () => {
   it(
-    "seeds a demo workspace whose customer is found by search \"Dharma\"",
+    "seeds the instance's single organization whose customer is found by search \"Dharma\"",
     async () => {
       execFileSync(process.execPath, ["prisma/seed.mjs"], {
         cwd: process.cwd(),
@@ -731,13 +731,20 @@ describe("seed (prisma/seed.mjs)", () => {
         stdio: "pipe",
       });
 
-      const demoOrg = await db.organization.findUnique({ where: { slug: "workspace-demo" } });
+      // Change 13b: the seed produces the instance organization (Karya
+      // Nusantara) and never a second one — this file's own fixtures already
+      // exist, so the invariant is "exactly one row with this slug" plus
+      // "a re-run adds nothing" (asserted at the end of this test).
+      const demoOrg = await db.organization.findUnique({ where: { slug: "karya-nusantara" } });
       expect(demoOrg).not.toBeNull();
+      expect(
+        await db.organization.count({ where: { slug: "karya-nusantara" } }),
+      ).toBe(1);
 
       const seedAdmin = await db.user.findUnique({ where: { username: "seed.admin" } });
       expect(seedAdmin).not.toBeNull();
 
-      // The seed admin belongs to the demo org as OWNER (the seed's own contract).
+      // The seed user owns the instance organization (the seed's own contract).
       const membership = await db.membership.findFirst({
         where: { userId: seedAdmin!.id, organizationId: demoOrg!.id, role: "OWNER" },
       });
@@ -769,6 +776,11 @@ describe("seed (prisma/seed.mjs)", () => {
         where: { organizationId: demoOrg!.id, companyName: "PT Dharma Polimetal Tbk" },
       });
       expect(customers).toBe(1);
+      // Idempotent + single-company: a re-run never creates a second
+      // organization (only the one instance organization exists by slug).
+      expect(
+        await db.organization.count({ where: { slug: "karya-nusantara" } }),
+      ).toBe(1);
     },
     60_000,
   );
