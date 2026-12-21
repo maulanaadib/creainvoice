@@ -15,6 +15,11 @@ import { log } from "@/modules/audit/service";
 import { AppError } from "@/lib/errors";
 import { assertCan, can } from "@/modules/permissions/service";
 import {
+  auditFields,
+  getOwnedOr404,
+  type OrgServiceContext,
+} from "@/modules/shared/org-crud";
+import {
   accountNumberLast4,
   decryptAccountNumber,
   encryptAccountNumber,
@@ -23,17 +28,15 @@ import {
 } from "@/modules/bank-accounts/crypto";
 import { BANK_ACCOUNTS_PAGE_SIZE, type BankAccountInput } from "@/modules/bank-accounts/schema";
 import { db } from "@/server/db";
-import type { BankAccount, OrganizationRole, Prisma } from "@prisma/client";
+import type { BankAccount, Prisma } from "@prisma/client";
 
 export { maskAccountNumber, normalizeAccountNumber } from "@/modules/bank-accounts/crypto";
 // The schema lives in the client-safe module (feature 07 rule); re-exported
 // here so the onboarding action's feature-02 import path keeps working.
 export { bankAccountSchema, type BankAccountFormValues, type BankAccountInput } from "@/modules/bank-accounts/schema";
 
-export interface BankAccountServiceContext {
-  scope: { organizationId: string; role: OrganizationRole; userId: string };
-  request?: Request | null;
-}
+/** The active-org context every caller passes (server action or test). */
+export type BankAccountServiceContext = OrgServiceContext;
 
 export interface BankAccountView {
   id: string;
@@ -134,10 +137,12 @@ export async function getBankAccountDetail(
   ctx: BankAccountServiceContext,
 ): Promise<BankAccountDetail> {
   assertCan("bankAccount.view", ctx.scope);
-  const row = await db.bankAccount.findFirst({
-    where: { id, organizationId: ctx.scope.organizationId },
-  });
-  if (!row) throw new AppError("NOT_FOUND", "Rekening bank tidak ditemukan.");
+  const row = await getOwnedOr404(
+    db.bankAccount,
+    id,
+    ctx.scope.organizationId,
+    "Rekening bank tidak ditemukan.",
+  );
   const mayReveal = can("bankAccount.update", ctx.scope);
   return {
     ...toBankAccountView(row),
@@ -234,13 +239,11 @@ export async function createBankAccount(
 
   // Audit metadata never carries the number — only non-sensitive identifiers.
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "bankAccount",
     entityId: account.id,
     metadata: { change: "created", bankName: account.bankName, isDefault: makeDefault },
-    request: ctx.request ?? null,
   });
   return account;
 }
@@ -252,8 +255,12 @@ export async function updateBankAccount(
 ): Promise<BankAccount> {
   assertCan("bankAccount.update", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.bankAccount.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Rekening bank tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.bankAccount,
+    id,
+    organizationId,
+    "Rekening bank tidak ditemukan.",
+  );
 
   const digits = digitsOf(input.accountNumber);
   assertDigits(digits);
@@ -293,8 +300,7 @@ export async function updateBankAccount(
   });
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "bankAccount",
     entityId: account.id,
@@ -303,7 +309,6 @@ export async function updateBankAccount(
       bankName: account.bankName,
       isDefault: account.isDefault,
     },
-    request: ctx.request ?? null,
   });
   return account;
 }
@@ -315,8 +320,12 @@ export async function setDefaultBankAccount(
 ): Promise<BankAccount> {
   assertCan("bankAccount.update", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.bankAccount.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Rekening bank tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.bankAccount,
+    id,
+    organizationId,
+    "Rekening bank tidak ditemukan.",
+  );
   if (existing.isDefault) return existing;
 
   const account = await db.$transaction(async (tx) => {
@@ -330,13 +339,11 @@ export async function setDefaultBankAccount(
   });
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "bankAccount",
     entityId: account.id,
     metadata: { change: "defaultChanged", bankName: account.bankName, isDefault: true },
-    request: ctx.request ?? null,
   });
   return account;
 }
@@ -353,19 +360,21 @@ export async function deleteBankAccount(
 ): Promise<void> {
   assertCan("bankAccount.delete", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.bankAccount.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Rekening bank tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.bankAccount,
+    id,
+    organizationId,
+    "Rekening bank tidak ditemukan.",
+  );
 
   await db.bankAccount.delete({ where: { id: existing.id } });
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "bankAccount",
     entityId: existing.id,
     metadata: { change: "deleted", bankName: existing.bankName, wasDefault: existing.isDefault },
-    request: ctx.request ?? null,
   });
 }
 
@@ -439,8 +448,7 @@ export async function saveBankAccount(
   }
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId: ctx.scope.organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "bankAccount",
     entityId: account.id,
@@ -449,7 +457,6 @@ export async function saveBankAccount(
       bankName: account.bankName,
       isDefault: true,
     },
-    request: ctx.request ?? null,
   });
   return account;
 }

@@ -6,7 +6,7 @@
 // authorizes in the service layer and answers with the standard ActionResult
 // shape.
 
-import { actionRequest, formDataString, toActionError, zodFailure } from "@/lib/action";
+import { actionRequest, formDataString, runAction, zodFailure } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
 import {
   assignRole,
@@ -19,7 +19,7 @@ import { requireSession } from "@/server/session";
 
 /** Records an INVITED membership (no email is sent in feature 01). */
 export async function inviteMemberAction(form: FormData): Promise<ActionResult<{ membershipId: string }>> {
-  try {
+  return runAction("organizations.actions", async () => {
     const session = await requireSession();
     const parsed = inviteMemberSchema.safeParse({
       organizationId: formDataString(form, "organizationId"),
@@ -33,14 +33,12 @@ export async function inviteMemberAction(form: FormData): Promise<ActionResult<{
       await actionRequest(),
     );
     return apiOk({ membershipId: membership.id });
-  } catch (error) {
-    return toActionError("organizations.actions", error);
-  }
+  });
 }
 
 /** Changes a member's organization role (last-OWNER protection inside). */
 export async function assignRoleAction(form: FormData): Promise<ActionResult<{ membershipId: string }>> {
-  try {
+  return runAction("organizations.actions", async () => {
     const session = await requireSession();
     const parsed = assignRoleSchema.safeParse({
       organizationId: formDataString(form, "organizationId"),
@@ -54,9 +52,7 @@ export async function assignRoleAction(form: FormData): Promise<ActionResult<{ m
       await actionRequest(),
     );
     return apiOk({ membershipId: membership.id });
-  } catch (error) {
-    return toActionError("organizations.actions", error);
-  }
+  });
 }
 
 export interface OrgMemberView {
@@ -74,7 +70,7 @@ export interface OrgMemberView {
 export async function listOrganizationMembersAction(
   organizationId: string,
 ): Promise<ActionResult<{ members: OrgMemberView[] }>> {
-  try {
+  return runAction("organizations.actions", async () => {
     await requireSession();
     if (typeof organizationId !== "string" || !organizationId) {
       return apiFailure("VALIDATION_ERROR", "Organisasi tidak valid.");
@@ -92,7 +88,5 @@ export async function listOrganizationMembersAction(
         joinedAt: row.joinedAt.toISOString(),
       })),
     });
-  } catch (error) {
-    return toActionError("organizations.actions", error);
-  }
+  });
 }

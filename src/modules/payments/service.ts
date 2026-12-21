@@ -21,6 +21,11 @@ import { firstZodMessage } from "@/lib/validation";
 import { parseCalendarDate, toCalendarInput } from "@/lib/date";
 import { log } from "@/modules/audit/service";
 import { assertCan, can, requireOrgScope } from "@/modules/permissions/service";
+import {
+  auditFields,
+  getOwnedOr404,
+  type OrgServiceContext,
+} from "@/modules/shared/org-crud";
 import { getStorageService } from "@/modules/storage";
 import {
   PAYABLE_STATUSES,
@@ -34,7 +39,7 @@ import {
   type PaymentMethodValue,
   type RecordPaymentPayload,
 } from "@/modules/payments/schema";
-import type { InvoiceStatus, OrganizationRole, Prisma } from "@prisma/client";
+import type { InvoiceStatus, Prisma } from "@prisma/client";
 
 /** Storage sub-directory for payment proofs (architecture-context storage
  * model: uploads/organizations/{orgId}/payment-proofs/{uuid}.{ext}). */
@@ -54,10 +59,8 @@ export const PROOF_MIME_TYPES = [
 export const MAX_LIST_PAGE_SIZE = 100;
 const PAYABLE_INVOICE_LIMIT = 100;
 
-export interface PaymentServiceContext {
-  scope: { organizationId: string; role: OrganizationRole; userId: string };
-  request?: Request | null;
-}
+/** The active-org context every caller passes (server action or test). */
+export type PaymentServiceContext = OrgServiceContext;
 
 // ─── Views (serializable — server action → client components) ─────────────
 
@@ -335,8 +338,7 @@ export async function recordPayment(
         // reason LENGTH, and never an account number (security-standards).
         await log(
           {
-            actorUserId: ctx.scope.userId,
-            organizationId: ctx.scope.organizationId,
+            ...auditFields(ctx),
             action: "PAYMENT_RECORDED",
             entityType: "payment",
             entityId: payment.id,
@@ -352,7 +354,6 @@ export async function recordPayment(
                 : {}),
               hasProof: storedProof !== null,
             },
-            request: ctx.request ?? null,
           },
           tx,
         );
@@ -400,11 +401,13 @@ export async function deletePayment(
   if (!paymentId) {
     throw new AppError("VALIDATION_ERROR", "Pembayaran tidak valid.");
   }
-  const existing = await db.payment.findUnique({ where: { id: paymentId } });
-  if (!existing || existing.organizationId !== ctx.scope.organizationId) {
-    // IDOR guard: a foreign payment id answers 404.
-    throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan.");
-  }
+  // IDOR guard: a foreign payment id answers 404.
+  const existing = await getOwnedOr404(
+    db.payment,
+    paymentId,
+    ctx.scope.organizationId,
+    "Pembayaran tidak ditemukan.",
+  );
 
   const outcome = await db.$transaction(
     async (tx) => {
@@ -441,8 +444,7 @@ export async function deletePayment(
 
       await log(
         {
-          actorUserId: ctx.scope.userId,
-          organizationId: ctx.scope.organizationId,
+          ...auditFields(ctx),
           action: "PAYMENT_RECORDED",
           entityType: "payment",
           entityId: paymentId,
@@ -455,7 +457,6 @@ export async function deletePayment(
             status,
             hadProof: deleted.proofPath !== null,
           },
-          request: ctx.request ?? null,
         },
         tx,
       );
