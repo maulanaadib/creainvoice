@@ -255,16 +255,16 @@
     "13b": {
       "slug": "change-single-company",
       "spec": "context/feature-specs/13b-change-single-company.md",
-      "status": "blocked",
+      "status": "in_progress",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
       "design_approved_at": null,
-      "session_id": "ses_d675e6965ffeSd5WJcuTW4KiiJ",
+      "session_id": "ses_d663bedceffe0GsNWx5hryv3tO",
       "review_session_id": null,
       "test_session_id": null,
-      "block_reason": "builder session ses_d675e6965ffeSd5WJcuTW4KiiJ model pipeline failed 3x at step1; superseded by fresh builder session taking over wt-13b uncommitted work",
-      "note": "builder model pipeline failed twice; resumed same session attempt 3"
+      "block_reason": "",
+      "note": "fresh builder session supersedes broken ses_d675e6965ffeSd5WJcuTW4KiiJ (3x model pipeline step1 fail)"
     },
     "13c": {
       "slug": "change-module-consolidation",
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T18:01:27Z"
+  "updated_at": "2026-12-21T18:01:36Z"
 }
