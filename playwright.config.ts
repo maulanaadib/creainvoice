@@ -32,6 +32,12 @@ export default defineConfig({
     // in-process PdfJob worker calls. Dev port 3090 — 3001 belongs to the
     // compose network only (and may be taken by other processes on a dev
     // host). Secrets come from .env.local so the signed tokens match.
+    //
+    // Change 13a: pdf-service/node_modules is no longer tracked in git (the
+    // container image installs deps + Chromium at build time). Before running
+    // E2E on a fresh clone, install the renderer deps locally once:
+    //   npm --prefix pdf-service ci
+    // (documented in README → "Menjalankan Test").
     {
       command: "npx dotenv -e .env.local -- node pdf-service/src/index.js",
       url: "http://localhost:3090/health",

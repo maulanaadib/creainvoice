@@ -12,8 +12,8 @@ self-hosted.
 - **Prisma** + **PostgreSQL 16**
 - **Better Auth** (username/email, tanpa pendaftaran publik)
 - **decimal.js** untuk uang; **Vitest** + **Playwright** untuk test
-- **pdf-service terpisah** (Playwright Chromium, request internal bertanda tangan)
-- **Docker Compose** (app + postgres + pdf-service), deploy target **Coolify**
+- **Renderer PDF di dalam container app** (pdf-service/src/index.js + Playwright Chromium, proses lokal `127.0.0.1:3001`, request internal bertanda tangan)
+- **Docker Compose 2 container** (app + satu Postgres), deploy target **Coolify**
 
 ## Dokumen Legal
 
@@ -34,8 +34,9 @@ di setiap halaman (hanya cookie sesi esensial yang aktif saat ini).
 1. **Create project** di Coolify → beri nama `creainvoice`.
 2. **Link repo** `maulanaadib/creainvoice`, branch `main`.
 3. **Pilih Docker Compose** sebagai sumber (bukan Dockerfile langsung) —
-   `docker-compose.yml` ada di root repo. Coolify akan mem-build 3 service:
-   `app`, `postgres`, `pdf-service`.
+   `docker-compose.yml` ada di root repo. Coolify akan mem-build **2 service**:
+   `app` (termasuk renderer PDF di dalamnya) dan `postgres` (satu instance
+   untuk semua database logis).
 4. **Set environment variables** (lihat tabel di bawah) di dashboard Coolify —
    jangan commit nilai produksi ke repo.
 5. **Deploy** — Coolify akan `docker compose up -d --build` dari bersih.
@@ -59,8 +60,8 @@ Semua nilai di-set di dashboard Coolify, tidak di repo.
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` | |
 | `BETTER_AUTH_URL` | `https://<domain>` | Sama dengan APP_URL |
 | `INTERNAL_PDF_SECRET` | `openssl rand -base64 32` | |
-| `INTERNAL_APP_URL` | `http://app:3000` | |
-| `PDF_SERVICE_URL` | `http://pdf-service:3001` | |
+| `INTERNAL_APP_URL` | `http://127.0.0.1:3000` | Renderer PDF lokal di container app |
+| `PDF_SERVICE_URL` | `http://127.0.0.1:3001` | Proses lokal, tidak dipublikasikan ke host |
 | `PDF_WORKER_ENABLED` | `true` | |
 | `STORAGE_ROOT` | `/data` | |
 | `UPLOAD_MAX_MB` | `2` | |
@@ -70,7 +71,6 @@ Semua nilai di-set di dashboard Coolify, tidak di repo.
 | `SEED_ADMIN_PASSWORD` | `openssl rand -base64 16` | **Ganti setelah first login** |
 | `BANK_ACCOUNT_ENCRYPTION_KEY` | `openssl rand -base64 32` | AES-256-GCM |
 | `GLITCHTIP_DSN` | *(opsional)* | Self-hosted GlitchTip |
-| `CLOUDFLARE_TUNNEL_TOKEN` | *(opsional)* | Hanya untuk profile `cloudflared` |
 
 Script-only (tidak dibaca app):
 
@@ -110,8 +110,10 @@ npm install
 # 2. Copy .env.example → .env.local, isi nilai dev
 cp .env.example .env.local
 
-# 3. Start postgres (compose dev)
-docker compose -f docker-compose.dev.yml up -d
+# 3. Start postgres — satu instance untuk semua database logis.
+#    Port 127.0.0.1:5432 dipublikasikan oleh service postgres di compose
+#    (tidak ada file compose dev terpisah lagi).
+docker compose up -d postgres
 
 # 4. Jalankan migration
 npx prisma migrate deploy
@@ -129,11 +131,24 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 ```bash
 npm run test        # Vitest unit + integration
-npm run test:e2e    # Playwright E2E (butuh dev server + postgres)
+npm run test:e2e    # Playwright E2E (butuh dev server + postgres + pdf-service dev)
 ```
 
 Test environment (`tests/test.env`) memakai database terpisah
-`creainvoice_test` — test tidak pernah menyentuh database dev.
+`creainvoice_test` di instance Postgres yang **sama** (`127.0.0.1:5432` dari
+`docker compose up -d postgres`) — test tidak pernah menyentuh database dev
+`creainvoice`.
+
+**Prasyarat E2E (fresh clone):** `pdf-service/node_modules` tidak lagi
+di-track di git (image container menginstall dependensi + Chromium saat
+build). Sebelum menjalankan E2E di host, install dependensi renderer sekali:
+
+```bash
+npm --prefix pdf-service ci
+```
+
+Lalu `npm run test:e2e` (Playwright `webServer` menyalakan `npm run dev` di
+:3000 dan renderer dev di :3090).
 
 Operasional (backup/restore, rotasi key, maintenance) dijelaskan pada
 bagian lengkap di bawah.
@@ -142,8 +157,11 @@ bagian lengkap di bawah.
 
 - **App tidak start** — cek `docker compose logs app` → biasanya env var
   wajib hilang (fail-fast di `src/server/env.ts`).
-- **PDF gagal render** — pastikan `INTERNAL_PDF_SECRET` sama antara app dan
-  pdf-service; cek `docker compose logs pdf-service`.
+- **PDF gagal render** — di compose, renderer PDF adalah proses lokal di
+  container `app` (`127.0.0.1:3001`) yang distart entrypoint; cek
+  `docker compose logs app` (baris `[entrypoint]` + log renderer) dan
+  pastikan `INTERNAL_PDF_SECRET` ter-set. Di host dev, pastikan proses
+  `node pdf-service/src/index.js` hidup di port 3090.
 - **Migration error** — cek `docker compose logs app` saat startup;
   `prisma migrate deploy` log muncul di entrypoint.
 - **Backup gagal** — lihat exit code & JSON log di stderr; pastikan
