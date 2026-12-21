@@ -49,8 +49,8 @@ Context files define what to build, how to build it, and what the current state 
 - **Next.js App Router + TypeScript strict + Tailwind + shadcn/ui**
 - **Prisma + PostgreSQL 16**, **Better Auth** (username/email, no public registration)
 - **decimal.js** untuk uang, **Vitest + Playwright** untuk test
-- **pdf-service terpisah** (Playwright Chromium, signed internal request)
-- **Docker Compose** (app + postgres + pdf-service), deploy target **Coolify**, auto-deploy on push main
+- **Renderer PDF di dalam container app** (pdf-service/src/index.js + Playwright Chromium, proses lokal `127.0.0.1:3001`, signed internal request; port 3001 hanya loopback container)
+- **Docker Compose 2 container** (app + satu Postgres untuk prod/dev/test), deploy target **Coolify**, auto-deploy on push main
 - UI Bahasa Indonesia, locale `id-ID`, timezone `Asia/Jakarta` (DB UTC)
 - Repo: https://github.com/maulanaadib/creainvoice (branch `main`)
 

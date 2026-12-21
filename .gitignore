@@ -53,5 +53,8 @@ next-env.d.ts
 # kanban
 .kanban-cards.json
 
+# agent build prompt scratch files (change 13a: untracked + ignored)
+.build04-*.txt
+
 # test storage scratch volume
 .data-test/

@@ -304,7 +304,13 @@ function getBrowser() {
 
 // ─── Startup + graceful shutdown ─────────────────────────────────────────────
 
-const server = app.listen(PORT, () => {
+// Change 13a: the renderer runs as a LOCAL loopback process inside the app
+// container — bind 127.0.0.1 explicitly (invariant 10: port 3001 is never
+// published to the host, and a loopback bind makes that true at the socket
+// level too). Dev host (npm run dev + node pdf-service) reaches it on
+// 127.0.0.1:3090 the same way.
+const HOST = process.env.HOST ?? "127.0.0.1";
+const server = app.listen(PORT, HOST, () => {
   log("info", `pdf-service started on port ${PORT}`, {
     storageRoot: STORAGE_ROOT,
     renderTimeoutMs: RENDER_TIMEOUT_MS,
