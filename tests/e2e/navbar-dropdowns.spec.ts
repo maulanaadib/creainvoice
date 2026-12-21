@@ -1,16 +1,15 @@
 // tests/e2e/navbar-dropdowns.spec.ts
 // Regression guard for the Base UI "MenuGroupContext is missing" crash (#31).
 //
-// The topbar dropdowns (workspace switcher + user menu) put a
-// DropdownMenuLabel directly inside DropdownMenuContent. Base UI's
-// Menu.GroupLabel requires a Menu.Group ancestor; without it, opening the
-// dropdown THREW on the client and React unmounted the entire header —
-// the navbar (logo, workspace switcher, theme toggle, user menu) vanished
-// and every topbar action became unreachable in the browser.
+// The topbar user menu puts a DropdownMenuLabel directly inside
+// DropdownMenuContent. Base UI's Menu.GroupLabel requires a Menu.Group
+// ancestor; without it, opening the dropdown THREW on the client and React
+// unmounted the entire header — the navbar (logo, theme toggle, user menu)
+// vanished and every topbar action became unreachable in the browser.
 //
-// This spec exercises both dropdowns end-to-end: they must open, render
-// their labels/items, keep the header mounted, and navigate through the
-// menu to /change-password.
+// Change 13b: the workspace switcher is gone (single-company) — the org name
+// is static text; this spec exercises the user menu end-to-end: it must open,
+// render its items, keep the header mounted, and navigate to /change-password.
 
 import "./setup-env";
 import { expect, test, type Page } from "@playwright/test";
@@ -56,8 +55,8 @@ test.describe("navbar dropdowns (Base UI group-context regression)", () => {
     await db.user.deleteMany({ where: { id: user.id } });
   });
 
-  test("workspace switcher dan user menu terbuka tanpa menghancurkan header", async ({ page }) => {
-    // A client-side throw in either dropdown unmounts the header; capture it.
+  test("user menu terbuka tanpa menghancurkan header; nama organisasi tampil statis", async ({ page }) => {
+    // A client-side throw in the dropdown unmounts the header; capture it.
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
@@ -69,24 +68,15 @@ test.describe("navbar dropdowns (Base UI group-context regression)", () => {
     await page.waitForLoadState("networkidle");
 
     const headerButtons = page.locator("header button");
-    await expect(headerButtons).toHaveCount(5);
-
-    // Workspace switcher. All assertions are scoped to the open menu: the
-    // dashboard body also contains phrases like "workspace aktif".
-    const workspaceMenu = page.getByRole("menu", { name: "Pilih workspace" });
-    await page.locator('header button[aria-label="Pilih workspace"]').click();
-    // Strict mode: the org name also renders in the trigger button.
-    await expect(workspaceMenu.getByText("Workspace aktif")).toBeVisible();
-    await expect(workspaceMenu.getByText("PT E2E Navbar Dropdown")).toBeVisible();
-    // The header (logo, theme toggle, user menu) must survive opening the menu.
-    await expect(headerButtons).toHaveCount(5);
-    await page.keyboard.press("Escape");
-    await expect(workspaceMenu).toBeHidden();
+    // Change 13b: command palette + theme toggle + user menu (no workspace
+    // switcher trigger anymore).
+    await expect(headerButtons).toHaveCount(4);
+    await expect(page.getByTestId("organization-name")).toHaveText("PT E2E Navbar Dropdown");
 
     // User menu
     await page.locator('header button[aria-label="Menu akun"]').click();
     await expect(page.getByText("Ubah kata sandi")).toBeVisible();
-    await expect(headerButtons).toHaveCount(5);
+    await expect(headerButtons).toHaveCount(4);
 
     // Navigation through the menu (guardedPush) reaches the target page.
     await page.getByText("Ubah kata sandi").click();

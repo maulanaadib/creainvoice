@@ -1,10 +1,10 @@
 # creainvoice
 
-Platform invoice self-hosted multi-tenant untuk membuat, mengelola, dan
-mengekspor invoice profesional (Down Payment, Pelunasan, Full, Termin) dengan
-live preview A4 dan ekspor PDF. Dibangun untuk pemakaian internal
-multi-organization, dirancang untuk bisa dipublikasikan sebagai SaaS
-self-hosted.
+Aplikasi invoice self-hosted **satu perusahaan** (single-company) untuk
+membuat, mengelola, dan mengekspor invoice profesional (Down Payment,
+Pelunasan, Full, Termin) dengan live preview A4 dan ekspor PDF. Setiap instance
+melayani satu organisasi; pengguna internal dikelola dari halaman Pengguna di
+dashboard.
 
 ## Stack
 
@@ -44,7 +44,7 @@ di setiap halaman (hanya cookie sesi esensial yang aktif saat ini).
    `{ "status": "ok", ... }` (200). Cek juga `docker compose ps` → semua
    service `healthy`.
 7. **First login** — buka `https://<domain-anda>/login`, masuk dengan akun
-   super admin (dibuat dari `SEED_ADMIN_*`), **segera ganti password**.
+   pemilik (dibuat dari `SEED_ADMIN_*`), **segera ganti password**.
 8. **Backup & maintenance** — lihat bagian terkait di README ini.
 
 ### Environment Variables (Produksi)
@@ -88,18 +88,24 @@ Script-only (tidak dibaca app):
   di entrypoint) — lihat `docker-entrypoint.sh`.
 - **Seed** (`prisma/seed.mjs`) juga dijalankan otomatis saat
   `SEED_ADMIN_PASSWORD` ter-set. Seed **idempotent** — run ulang tidak error,
-  tidak duplikat. Berisi: super admin + acceptance sample (Karya Nusantara,
-  profile SB, customer PT Dharma Polimetal Tbk, PO 5198021181,
-  invoice DP 50% `INV/SB/VII/2026/001`).
+  tidak duplikat. Berisi: akun pemilik pertama + **satu organisasi** (Karya
+  Nusantara) + acceptance sample (profile SB, customer PT Dharma Polimetal Tbk,
+  PO 5198021181, invoice DP 50% `INV/SB/VII/2026/001`). Tidak pernah membuat
+  organisasi kedua.
 - Jika `SEED_ADMIN_PASSWORD` kosong, seed dilewati (production tanpa
   credentials seed tetap boot normal — migration tetap jalan).
 
 ### First Login
 
 1. Buka `https://<domain>/login`.
-2. Masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD`.
+2. Masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` — pengguna
+   langsung diarahkan ke **dashboard** (tanpa wizard, tanpa pemilih workspace).
 3. **Segera ganti password** via menu profil → Ubah Kata Sandi.
-4. Buat organisasi & profil invoice via onboarding wizard (12 langkah).
+4. Lengkapi profil invoice, rekening bank, dan penanda tangan dari menu
+   **Profil Invoice**, **Rekening Bank**, dan **Penanda Tangan**.
+5. Tambah pengguna internal lain dari menu **Pengguna** (khusus Owner/Admin):
+   akun baru langsung menjadi anggota organisasi ini dan wajib mengganti kata
+   sandi sementara saat pertama kali masuk.
 
 ## Local Development
 

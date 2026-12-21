@@ -1,8 +1,10 @@
 // src/modules/organizations/service.ts
-// Organization + membership domain: bootstrap (super admin creates orgs),
-// workspace switching, role assignment and invitations. Authorization runs
-// through the central permission service — this module never compares role
-// strings on its own.
+// Organization + membership domain, simplified for single-company (change
+// 13b): this instance owns exactly ONE organization. The schema and the
+// organizationId scoping are kept (no destructive migration) — what is gone is
+// the multi-tenant surface (workspace switcher, super-admin org bootstrap).
+// Authorization runs through the central permission service — this module
+// never compares role strings on its own.
 
 import { log } from "@/modules/audit/service";
 import { findUserByIdentifier } from "@/modules/auth/service";
@@ -11,20 +13,10 @@ import { assertCan, requireOrgScope } from "@/modules/permissions/service";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import type { AuthSession } from "@/server/session";
-import type { OrgStatus, OrganizationRole, Prisma } from "@prisma/client";
+import type { OrgStatus, OrganizationRole } from "@prisma/client";
 import { z } from "zod";
 
 // ─── Input schemas ───────────────────────────────────────────────────────
-
-export const createOrganizationSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Nama organisasi minimal 2 karakter.")
-    .max(80, "Nama organisasi maksimal 80 karakter."),
-  ownerUserId: z.string().min(1, "Pemilik organisasi wajib dipilih."),
-});
-export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
 
 export const assignRoleSchema = z.object({
   organizationId: z.string().min(1, "Organisasi wajib dipilih."),
@@ -42,31 +34,6 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-export function slugify(name: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || "org";
-}
-
-async function uniqueSlug(tx: Prisma.TransactionClient, name: string): Promise<string> {
-  const base = slugify(name);
-  let candidate = base;
-  let suffix = 2;
-  while (await tx.organization.findUnique({ where: { slug: candidate }, select: { id: true } })) {
-    candidate = `${base}-${suffix}`;
-    suffix += 1;
-    if (suffix > 100) {
-      candidate = `${base}-${Date.now()}`;
-      break;
-    }
-  }
-  return candidate;
-}
-
 // ─── Workspace scope ──────────────────────────────────────────────────────
 
 export interface ActiveOrgScope {
@@ -83,11 +50,15 @@ export interface ActiveOrgScope {
  * authenticated request, so scope is never trusted without this check —
  * the invariant that keeps cross-tenant queries impossible.
  * The organization status travels with the scope (feature 09 suspend rule).
+ *
+ * Change 13b: the organization is implicit — when the session has no
+ * `activeOrganizationId` yet, it is filled with the user's own organization
+ * (there is only one per instance), so no user ever has to pick a workspace.
  */
 export async function resolveActiveOrgScope(
   session: AuthSession,
 ): Promise<ActiveOrgScope | null> {
-  const activeOrganizationId = session.session.activeOrganizationId;
+  const activeOrganizationId = await ensureActiveOrganizationId(session);
   if (!activeOrganizationId) return null;
   const membership = await db.membership.findUnique({
     where: {
@@ -105,6 +76,95 @@ export async function resolveActiveOrgScope(
 }
 
 /**
+ * The single-company active organization id for this session: the session's
+ * stored value when present, otherwise the user's earliest ACTIVE membership
+ * (the one organization of this instance) — persisted on the session row so
+ * every later read sees it without recomputing.
+ */
+export async function ensureActiveOrganizationId(session: AuthSession): Promise<string | null> {
+  if (session.session.activeOrganizationId) return session.session.activeOrganizationId;
+  const first = await db.membership.findFirst({
+    where: { userId: session.user.id, status: "ACTIVE" },
+    orderBy: [{ organization: { status: "asc" } }, { joinedAt: "asc" }],
+    select: { organizationId: true },
+  });
+  if (!first) return null;
+  await db.session.update({
+    where: { id: session.session.id },
+    data: { activeOrganizationId: first.organizationId },
+  });
+  return first.organizationId;
+}
+
+/**
+ * The single organization of this instance (change 13b): the earliest one, or
+ * null on a brand-new database. Used to assign a newly created user to the
+ * instance's organization and to auto-create it on first login when absent.
+ */
+export async function getSingleOrganization() {
+  return db.organization.findFirst({ orderBy: { createdAt: "asc" } });
+}
+
+/**
+ * Ensures the instance's single organization exists and the user is an ACTIVE
+ * member of it (change 13b "Onboarding" new state): the target organization is
+ * the one named by the caller (the manager's own organization), else the
+ * instance's earliest organization, and when none exists at all it creates
+ * "Creainvoice" with the user as OWNER. When the user is not yet a member, an
+ * ACTIVE membership is added. Idempotent — a user who already belongs is left
+ * untouched (their role is never overwritten).
+ */
+export async function ensureUserOrganization(
+  userId: string,
+  options?: { organizationId?: string; role?: OrganizationRole; request?: Request | null },
+): Promise<{ organizationId: string }> {
+  const role: OrganizationRole = options?.role ?? "OWNER";
+  let organization = options?.organizationId
+    ? await db.organization.findUnique({ where: { id: options.organizationId } })
+    : await getSingleOrganization();
+  if (!organization) {
+    organization = await db.organization.create({
+      data: { name: "Creainvoice", slug: "creainvoice" },
+    });
+    await log({
+      actorUserId: userId,
+      organizationId: organization.id,
+      action: "ORGANIZATION_CREATED",
+      entityType: "organization",
+      entityId: organization.id,
+      metadata: { name: organization.name, slug: organization.slug, reason: "single_company_bootstrap" },
+      request: options?.request ?? null,
+    });
+  }
+  const existing = await db.membership.findUnique({
+    where: { userId_organizationId: { userId, organizationId: organization.id } },
+  });
+  if (existing && existing.status === "ACTIVE") {
+    return { organizationId: organization.id };
+  }
+  if (existing) {
+    await db.membership.update({
+      where: { id: existing.id },
+      data: { role: existing.role, status: "ACTIVE" },
+    });
+  } else {
+    await db.membership.create({
+      data: { userId, organizationId: organization.id, role, status: "ACTIVE" },
+    });
+  }
+  await log({
+    actorUserId: userId,
+    organizationId: organization.id,
+    action: "MEMBERSHIP_CHANGED",
+    entityType: "membership",
+    entityId: userId,
+    metadata: { userId, role: existing?.role ?? role, status: "ACTIVE", reason: "single_company_assign" },
+    request: options?.request ?? null,
+  });
+  return { organizationId: organization.id };
+}
+
+/**
  * Throwing wrapper for organization-scoped mutations (profile, bank account,
  * signer): FORBIDDEN when the session has no active, membership-verified org.
  */
@@ -119,7 +179,7 @@ export async function requireActiveOrgScope(session: AuthSession): Promise<Activ
   return scope;
 }
 
-/** Active memberships for the workspace switcher (INVITED/REMOVED excluded). */
+/** Active memberships of the user (single-company: at most one organization). */
 export async function listMembershipsForUser(userId: string) {
   return db.membership.findMany({
     where: { userId, status: "ACTIVE" },
@@ -133,21 +193,25 @@ export async function listMembershipsForUser(userId: string) {
 export interface WorkspaceOverview {
   memberships: Awaited<ReturnType<typeof listMembershipsForUser>>;
   activeOrganizationId: string | null;
+  organizationName: string | null;
 }
 
 export async function getWorkspaceOverview(session: AuthSession): Promise<WorkspaceOverview> {
   const memberships = await listMembershipsForUser(session.user.id);
-  const requested = session.session.activeOrganizationId ?? null;
   const activeOrganizationId =
-    requested && memberships.some((m) => m.organization.id === requested)
-      ? requested
-      : (memberships[0]?.organization.id ?? null);
-  return { memberships, activeOrganizationId };
+    (await ensureActiveOrganizationId(session)) ?? (memberships[0]?.organization.id ?? null);
+  const active = memberships.find((m) => m.organization.id === activeOrganizationId);
+  return {
+    memberships,
+    activeOrganizationId,
+    organizationName: active?.organization.name ?? null,
+  };
 }
 
 /**
- * GET /api/organizations/[id] service — 404 IDOR guard: non-super-admin
- * callers only ever see the organization matching their ACTIVE membership.
+ * GET /api/organizations/[id] service — 404 IDOR guard: callers only ever see
+ * the organization matching their ACTIVE membership (change 13b: no super
+ * admin bypass — the platform role is gone).
  */
 export async function getOrganizationDetail(request: Request, organizationId: string) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -159,9 +223,8 @@ export async function getOrganizationDetail(request: Request, organizationId: st
     throw new AppError("NOT_FOUND", "Organisasi tidak ditemukan.");
   }
   const scope = await resolveActiveOrgScope(session);
-  const isSuperAdmin = session.user.platformRole === "SUPER_ADMIN";
   const isMemberScope = scope?.organizationId === organizationId;
-  if (!isSuperAdmin && !isMemberScope) {
+  if (!isMemberScope) {
     // Same answer as a non-existent organization — no existence leak.
     throw new AppError("NOT_FOUND", "Organisasi tidak ditemukan.");
   }
@@ -173,84 +236,11 @@ export async function getOrganizationDetail(request: Request, organizationId: st
       status: organization.status,
       createdAt: organization.createdAt,
     },
-    role: isMemberScope && scope ? scope.role : null,
-    viaSuperAdmin: isSuperAdmin && !isMemberScope,
+    role: scope?.role ?? null,
   };
 }
 
-/** Workspace switcher: validates the membership, then writes the session field. */
-export async function switchActiveOrganization(
-  headers: Headers,
-  organizationId: string,
-): Promise<{ organizationId: string; role: OrganizationRole }> {
-  const session = await auth.api.getSession({ headers });
-  if (!session) {
-    throw new AppError("UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk kembali.");
-  }
-  const membership = await db.membership.findUnique({
-    where: { userId_organizationId: { userId: session.user.id, organizationId } },
-  });
-  if (!membership || membership.status !== "ACTIVE") {
-    throw new AppError("NOT_FOUND", "Anda bukan anggota organisasi tersebut.");
-  }
-  await auth.api.updateSession({ body: { activeOrganizationId: organizationId }, headers });
-  return { organizationId, role: membership.role };
-}
-
-// ─── Bootstrap: super admin creates an organization for a user ───────────
-
-export async function createOrganization(
-  input: CreateOrganizationInput,
-  ctx: { actorUserId: string; request?: Request | null },
-) {
-  const owner = await db.user.findUnique({
-    where: { id: input.ownerUserId },
-    select: { id: true, username: true, status: true },
-  });
-  if (!owner) {
-    throw new AppError("NOT_FOUND", "Pemilik organisasi tidak ditemukan.");
-  }
-  if (owner.status !== "ACTIVE") {
-    throw new AppError("VALIDATION_ERROR", "Pemilik organisasi harus berstatus aktif.");
-  }
-  const name = input.name.trim();
-  const organization = await db.$transaction(async (tx) => {
-    const slug = await uniqueSlug(tx, name);
-    const org = await tx.organization.create({ data: { name, slug } });
-    await tx.membership.create({
-      data: { userId: owner.id, organizationId: org.id, role: "OWNER", status: "ACTIVE" },
-    });
-    return org;
-  });
-  await log({
-    actorUserId: ctx.actorUserId,
-    organizationId: organization.id,
-    action: "ORGANIZATION_CREATED",
-    entityType: "organization",
-    entityId: organization.id,
-    metadata: { name: organization.name, slug: organization.slug, ownerUserId: owner.id },
-    request: ctx.request,
-  });
-  await log({
-    actorUserId: ctx.actorUserId,
-    organizationId: organization.id,
-    action: "MEMBERSHIP_CHANGED",
-    entityType: "membership",
-    entityId: owner.id,
-    metadata: { userId: owner.id, role: "OWNER", status: "ACTIVE", reason: "organization_created" },
-    request: ctx.request,
-  });
-  return organization;
-}
-
-export async function listOrganizations() {
-  return db.organization.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { _count: { select: { memberships: true } } },
-  });
-}
-
-/** Non-removed memberships of one organization (admin member management UI). */
+/** Non-removed memberships of the instance organization (member list UI). */
 export async function listOrganizationMembers(organizationId: string) {
   return db.membership.findMany({
     where: { organizationId, status: { not: "REMOVED" } },
@@ -265,12 +255,10 @@ export async function listOrganizationMembers(organizationId: string) {
 
 interface MembershipActor {
   userId: string;
-  platformRole: string;
 }
 
-/** Super admin bypass, otherwise the actor's ACTIVE membership + permission. */
+/** The actor's ACTIVE membership + permission (no platform bypass). */
 async function authorizeMemberManagement(actor: MembershipActor, organizationId: string) {
-  if (actor.platformRole === "SUPER_ADMIN") return;
   const actorMembership = await db.membership.findUnique({
     where: { userId_organizationId: { userId: actor.userId, organizationId } },
     // Status travels with the context so a suspended organization also blocks
@@ -344,7 +332,7 @@ export async function inviteMember(
   if (!target) {
     throw new AppError(
       "CONFLICT",
-      "User belum terdaftar. Minta super admin membuat user terlebih dahulu.",
+      "User belum terdaftar. Buat akun pengguna terlebih dahulu.",
     );
   }
   const existing = await db.membership.findUnique({

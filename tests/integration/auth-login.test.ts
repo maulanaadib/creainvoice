@@ -166,7 +166,6 @@ describe("force password change", () => {
         email: "karyawan.satu@test.local",
         name: "Karyawan Satu",
         tempPassword: "Sementara123",
-        platformRole: "USER",
       },
       { actorUserId: admin.id },
     );
@@ -262,7 +261,7 @@ describe("logout", () => {
   });
 });
 
-describe("super admin user management", () => {
+describe("internal user management (single-company)", () => {
   it("lists users, suspends (revokes sessions + audit), activates, revokes sessions", async () => {
     const admin = await createUser({ username: "root.kelola", platformRole: "SUPER_ADMIN" });
     const target = await createUser({ username: "uji.kelola", password: "Utama1234567" });
@@ -271,11 +270,14 @@ describe("super admin user management", () => {
     expect((await signIn(jar, target.username, target.password)).status).toBe(200);
     expect(await db.session.count({ where: { userId: target.id } })).toBe(1);
 
-    // List view behind /admin/users.
+    // List view behind /users (change 13b dashboard page). Signing in
+    // auto-assigned the instance organization, so the row carries a membership
+    // (single-company) and its organization role.
     const listed = await listUsers({ page: 1, pageSize: 10, q: "uji.kelola" });
     expect(listed.total).toBe(1);
     expect(listed.rows[0]?.id).toBe(target.id);
-    expect(listed.rows[0]?.membershipCount).toBe(0);
+    expect(listed.rows[0]?.membershipCount).toBe(1);
+    expect(listed.rows[0]?.role).toBe("OWNER");
 
     const malformedPage = await listUsers({ page: Number.NaN, pageSize: 10 });
     expect(malformedPage.page).toBe(1);

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
-import { createAdminUserAction } from "@/modules/auth/admin-actions";
+import { createInternalUserAction } from "@/modules/auth/user-actions";
 import type { ActionResult } from "@/lib/api-response";
 import { bannerError, fieldError } from "@/components/forms/form-utils";
 import { toast } from "@/components/ui/toast";
@@ -21,18 +21,30 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
+const ROLE_LABELS: Record<string, string> = {
+  OWNER: "Owner",
+  ADMIN: "Admin",
+  STAFF: "Staff",
+  VIEWER: "Viewer",
+};
+
+/**
+ * Change 13b: creates an internal account on the instance's single
+ * organization (OWNER/ADMIN only — the server action authorizes). The account
+ * starts with a temporary password that must be changed on first login.
+ */
 export function CreateUserDialog() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [platformRole, setPlatformRole] = React.useState("USER");
+  const [role, setRole] = React.useState("STAFF");
   const [state, formAction, pending] = useActionState<ActionResult<{ id: string }> | null, FormData>(
     // Success side-effects run where the result is known (inside the action),
     // not in a state-sync effect: close, reset the role select, toast, refresh.
     async (_prev, form) => {
-      const result = await createAdminUserAction(form);
+      const result = await createInternalUserAction(form);
       if (result.ok) {
         setOpen(false);
-        setPlatformRole("USER");
+        setRole("STAFF");
         toast.add({
           title: "User dibuat",
           description: "Bagikan kata sandi sementara kepada user — wajib diganti saat masuk.",
@@ -57,12 +69,12 @@ export function CreateUserDialog() {
         <DialogHeader>
           <DialogTitle>Buat pengguna baru</DialogTitle>
           <DialogDescription>
-            User dibuat oleh super admin. Kata sandi sementara wajib diganti saat
+            Akun langsung menjadi anggota organisasi ini. Kata sandi sementara wajib diganti saat
             pertama kali masuk.
           </DialogDescription>
         </DialogHeader>
         <form action={formAction} className="flex flex-col gap-4" noValidate>
-          <input type="hidden" name="platformRole" value={platformRole} />
+          <input type="hidden" name="role" value={role} />
           <div className="flex flex-col gap-2">
             <Label htmlFor="create-username">Username</Label>
             <Input
@@ -114,18 +126,21 @@ export function CreateUserDialog() {
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Label>Peran platform</Label>
-            <Select value={platformRole} onValueChange={(value) => setPlatformRole(String(value))}>
-              <SelectTrigger className="w-full" aria-label="Peran platform">
-                {platformRole === "SUPER_ADMIN" ? "Super Admin" : "User"}
+            <Label>Peran di organisasi</Label>
+            <Select value={role} onValueChange={(value) => setRole(String(value))}>
+              <SelectTrigger className="w-full" aria-label="Peran di organisasi">
+                {ROLE_LABELS[role] ?? role}
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="USER">User</SelectItem>
-                <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
+                <SelectItem value="OWNER">Owner</SelectItem>
+                <SelectItem value="ADMIN">Admin</SelectItem>
+                <SelectItem value="STAFF">Staff</SelectItem>
+                <SelectItem value="VIEWER">Viewer</SelectItem>
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Super admin dapat mengelola semua pengguna dan organisasi.
+              Owner/Admin mengelola pengguna dan pengaturan; Staff membuat invoice; Viewer hanya
+              membaca.
             </p>
           </div>
           {banner ? (

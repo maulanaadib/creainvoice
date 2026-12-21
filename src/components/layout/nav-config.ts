@@ -7,18 +7,12 @@
 // modules/permissions, never by comparing role strings here).
 
 import {
-  ActivityIcon,
-  Building2Icon,
   CreditCardIcon,
-  FileCogIcon,
   FileTextIcon,
   FolderKanbanIcon,
-  HardDriveIcon,
   LandmarkIcon,
   LayoutDashboardIcon,
   ReceiptTextIcon,
-  ScrollTextIcon,
-  SettingsIcon,
   SignatureIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -32,6 +26,8 @@ export interface NavVisibility {
   /** Feature 10: VIEWER sees the masked lists, STAFF+ manages them. */
   bankAccounts: boolean;
   signers: boolean;
+  /** Change 13b: internal user management (OWNER/ADMIN). */
+  users: boolean;
 }
 
 export interface NavLink {
@@ -45,8 +41,6 @@ export interface NavLink {
 export interface NavGroup {
   title: string;
   links: NavLink[];
-  /** Only rendered for platform SUPER_ADMIN (proxy + layout also enforce it). */
-  adminOnly?: boolean;
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -63,21 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // the links: no placeholder hrefs before the feature ships).
       { href: "/bank-accounts", label: "Rekening Bank", icon: LandmarkIcon, requires: "bankAccounts" },
       { href: "/signers", label: "Penanda Tangan", icon: SignatureIcon, requires: "signers" },
-    ],
-  },
-  {
-    title: "Administrasi platform",
-    adminOnly: true,
-    links: [
-      { href: "/admin", label: "Ringkasan", icon: LayoutDashboardIcon },
-      { href: "/admin/users", label: "Pengguna", icon: UsersIcon },
-      { href: "/admin/organizations", label: "Organisasi", icon: Building2Icon },
-      { href: "/admin/invoices", label: "Invoice", icon: ReceiptTextIcon },
-      { href: "/admin/pdf-jobs", label: "Job PDF", icon: FileCogIcon },
-      { href: "/admin/audit-logs", label: "Log Audit", icon: ScrollTextIcon },
-      { href: "/admin/storage", label: "Penyimpanan", icon: HardDriveIcon },
-      { href: "/admin/system", label: "Kesehatan Sistem", icon: ActivityIcon },
-      { href: "/admin/settings", label: "Pengaturan", icon: SettingsIcon },
+      { href: "/users", label: "Pengguna", icon: UsersIcon, requires: "users" },
     ],
   },
 ];

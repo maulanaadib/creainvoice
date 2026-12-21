@@ -1,7 +1,7 @@
 "use client";
 
-// src/components/onboarding/logo-uploader.tsx
-// Logo upload/replace/remove used by wizard step 3 and /profiles/[id]. Not a
+// src/components/profiles/logo-uploader.tsx
+// Logo upload/replace/remove used by /profiles/[id]. Not a
 // <form>: it builds FormData imperatively so it can sit inside the profile
 // edit form without nested forms. Size, magic-byte MIME and the random
 // filename are all decided server-side — this only previews the result.

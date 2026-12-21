@@ -1,9 +1,8 @@
-// src/modules/admin/audit-labels.ts
-// Feature 09 — Bahasa Indonesia label for every AuditAction, used by the
-// audit-log viewer, the organization "last activity" line and admin tables.
-// Typed as `Record<AuditAction, string>` so a future enum value cannot be
-// added without a label (typecheck fails until it is written).
-
+// src/modules/audit/labels.ts
+// Indonesian label for every AuditAction (moved from the removed super-admin
+// panel in change 13b; the complete map is still the contract — typed as
+// Record<AuditAction, string> so a new enum value fails typecheck until it
+// gets a label).
 import type { AuditAction } from "@prisma/client";
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {

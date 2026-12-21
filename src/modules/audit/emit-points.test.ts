@@ -1,6 +1,13 @@
 // src/modules/audit/emit-points.test.ts — feature 11A Check When Done:
-// "Semua 22+ AuditAction punya emit point di codebase (grep bukti)" and
-// "Audit log viewer feature 09 menampilkan semua action dengan filter".
+// "Semua 22+ AuditAction punya emit point di codebase (grep bukti)".
+//
+// Change 13b removed the super-admin platform surface. Four enum values were
+// emitted ONLY by that panel (ADMIN_VIEWED_INVOICE, USER_ROLE_CHANGED,
+// ORGANIZATION_STATUS_CHANGED, PDF_JOB_RETRIED). The values stay in the schema
+// (scope limit: no destructive migration — historical audit rows still carry
+// them and the label map still resolves them), but they legitimately have no
+// emit point anymore. They are listed explicitly below so a NEW action added
+// without an emit point still fails this test.
 //
 // This is the automated grep: for EVERY value of the AuditAction enum the test
 // searches the application source (excluding test files) for the quoted action
@@ -20,8 +27,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { AuditAction } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { AUDIT_ACTION_LABELS } from "@/modules/admin/audit-labels";
-import { adminAuditQuerySchema } from "@/modules/admin/schema";
+import { AUDIT_ACTION_LABELS } from "@/modules/audit/labels";
+import { AuditAction as AuditActionEnum } from "@prisma/client";
 
 const SRC_ROOT = join(process.cwd(), "src");
 const ALL_ACTIONS = Object.values(AuditAction);
@@ -62,17 +69,41 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
 
 const SOURCE_FILES = collectSourceFiles(SRC_ROOT);
 
+/**
+ * Actions whose only emit point was the super-admin panel removed in change
+ * 13b. The enum value and its label stay (no destructive migration); a NEW
+ * enum value is never exempt — it must ship with a service-layer emit point.
+ */
+const REMOVED_SURFACE_ACTIONS = new Set<string>([
+  "ADMIN_VIEWED_INVOICE",
+  "USER_ROLE_CHANGED",
+  "ORGANIZATION_STATUS_CHANGED",
+  "PDF_JOB_RETRIED",
+]);
+
 describe("every AuditAction has an emit point (grep evidence)", () => {
   it("collects the application source tree (sanity guard)", () => {
     expect(SOURCE_FILES.length).toBeGreaterThan(30);
   });
 
-  it.each(ALL_ACTIONS)("%s is emitted from a service-layer module", (action) => {
-    const hits = filesEmitting(action);
-    expect(
-      hits.length,
-      `no service-layer emit point found for ${action} — add a log()/logAudit() call in the owning module`,
-    ).toBeGreaterThan(0);
+  it.each(ALL_ACTIONS.filter((action) => !REMOVED_SURFACE_ACTIONS.has(action)))(
+    "%s is emitted from a service-layer module",
+    (action) => {
+      const hits = filesEmitting(action);
+      expect(
+        hits.length,
+        `no service-layer emit point found for ${action} — add a log()/logAudit() call in the owning module`,
+      ).toBeGreaterThan(0);
+    },
+  );
+
+  it("the four actions of the removed super-admin surface have no emit point", () => {
+    // Proof the exemption is a real removal, not a blanket skip: none of them
+    // is emitted anywhere, and every other enum value still is.
+    for (const action of REMOVED_SURFACE_ACTIONS) {
+      expect(Object.values(AuditAction)).toContain(action);
+      expect(filesEmitting(action)).toEqual([]);
+    }
   });
 
   it("label maps and UI files are never counted as emit points", () => {
@@ -93,7 +124,7 @@ describe("every AuditAction has an emit point (grep evidence)", () => {
   });
 });
 
-describe("audit log viewer (feature 09) covers every action", () => {
+describe("audit labels cover every action", () => {
   it("every action carries a non-empty Indonesian label", () => {
     for (const action of ALL_ACTIONS) {
       const label = AUDIT_ACTION_LABELS[action];
@@ -103,14 +134,7 @@ describe("audit log viewer (feature 09) covers every action", () => {
     }
   });
 
-  it("the action filter validates every enum value (the dropdown lists them all)", () => {
-    for (const action of ALL_ACTIONS) {
-      const parsed = adminAuditQuerySchema.safeParse({ action });
-      expect(parsed.success, `viewer filter rejected ${action}`).toBe(true);
-    }
-  });
-
-  it("still rejects an unknown action", () => {
-    expect(adminAuditQuerySchema.safeParse({ action: "BUKAN_AKSI" }).success).toBe(false);
+  it("every enum value is a valid AuditAction string (label map keys match the enum)", () => {
+    expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...Object.values(AuditActionEnum)].sort());
   });
 });

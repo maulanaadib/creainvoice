@@ -1,10 +1,11 @@
 // src/proxy.ts
-// Route protection (feature 01 spec item 5). Next.js 16 renamed the
-// middleware.ts convention to proxy.ts — same contract, see
+// Route protection (feature 01 spec item 5; simplified to single-company in
+// change 13b). Next.js 16 renamed the middleware.ts convention to proxy.ts —
+// same contract, see
 // node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md.
 //
-// This is the REDIRECT layer (login, force-change, admin gate). It is not the
-// only guard: layouts re-check the session and the service layer re-checks
+// This is the REDIRECT layer (login gate + force-change-password). It is not
+// the only guard: layouts re-check the session and the service layer re-checks
 // authorization, because a compromised process must not mean a bypass.
 
 import { NextResponse, type NextRequest } from "next/server";
@@ -23,10 +24,6 @@ function isPublicPath(pathname: string): boolean {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
 
-  // Public paths (/login, /forgot-password, /privacy, /terms) are decided
-  // AFTER the session lookup so signed-in users are still kept off the AUTH
-  // pages (redirect to dashboard / change-password) — but the legal pages
-  // stay reachable for them. Anonymous visitors reach all four directly.
   // The internal print route authenticates with its own signed token
   // (feature 06) and is excluded before any session logic runs.
   if (pathname.startsWith("/print")) return NextResponse.next();
@@ -60,12 +57,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const mustChange = session.user.mustChangePassword === true;
-  const isSuperAdmin = session.user.platformRole === "SUPER_ADMIN";
 
   // Signed-in users are kept off the AUTH pages (/login, /forgot-password)
-  // and routed to the force-change or dashboard. The legal pages (/privacy,
-  // /terms) are PUBLIC: signed-in users may read them normally (they link
-  // from the cookie banner on every page).
+  // and routed to the force-change or dashboard.
   if (
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
@@ -83,33 +77,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
 
-  // Force password change before anything else — dashboard, admin, everything.
+  // Force password change before anything else — dashboard and everything.
   if (mustChange) {
     return NextResponse.redirect(new URL("/change-password", request.url));
-  }
-
-  // Onboarding gate (feature 02): users who never finished the 12-step wizard
-  // can only be on /onboarding; finished users (and super admins, who have no
-  // organization to onboard) are kept out of the wizard.
-  const onboardingDone =
-    isSuperAdmin || session.user.onboardingComplete === true;
-  if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) {
-    if (onboardingDone) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
-    }
-    return NextResponse.next();
-  }
-  if (!onboardingDone) {
-    return NextResponse.redirect(new URL("/onboarding", request.url));
-  }
-
-  if (pathname === "/unauthorized") return NextResponse.next();
-
-  if (pathname.startsWith("/admin")) {
-    if (!isSuperAdmin) {
-      return NextResponse.redirect(new URL("/unauthorized", request.url));
-    }
-    return NextResponse.next();
   }
 
   return NextResponse.next();

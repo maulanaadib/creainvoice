@@ -18,15 +18,9 @@ export default async function DashboardLayout({
   const session = await getSession();
   if (!session) redirect("/login");
 
-  // Defense in depth: the proxy already routes this, but a compromised
-  // process must not expose the dashboard to an un-onboarded user.
-  if (
-    session.user.platformRole !== "SUPER_ADMIN" &&
-    session.user.onboardingComplete !== true
-  ) {
-    redirect("/onboarding");
-  }
-
+  // Change 13b (single-company): no setup-wizard gate and no workspace
+  // picker — the active organization is resolved implicitly (session value
+  // or the user's own membership) and the dashboard opens directly.
   const overview = await getWorkspaceOverview(session);
   const scope = await resolveActiveOrgScope(session);
 
@@ -38,6 +32,7 @@ export default async function DashboardLayout({
     projects: scope ? can("project.view", scope) : false,
     bankAccounts: scope ? can("bankAccount.view", scope) : false,
     signers: scope ? can("signer.view", scope) : false,
+    users: scope ? can("org.member.update", scope) : false,
   };
 
   return (
@@ -46,10 +41,8 @@ export default async function DashboardLayout({
         name: session.user.name,
         username: session.user.username ?? null,
         email: session.user.email,
-        platformRole: session.user.platformRole ?? "USER",
       }}
-      memberships={overview.memberships}
-      activeOrganizationId={overview.activeOrganizationId}
+      organizationName={overview.organizationName}
       navVisibility={navVisibility}
     >
       {children}

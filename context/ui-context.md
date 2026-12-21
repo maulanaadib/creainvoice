@@ -56,7 +56,7 @@ Spacing scale: Tailwind default (4px base). Konsisten pakai token, tidak ada nil
 - **Percent input** render `50%`, simpan `50`.
 - **Logo uploader**: preview crop/fit, validasi MIME + size, progress state.
 - **Live A4 preview**: komponen `InvoiceRenderer` (satu source untuk preview + print route), sticky di kanan desktop, tab di mobile.
-- **Sidebar collapsible** + topbar workspace switcher + breadcrumb + command search (`Cmd+K`).
+- **Sidebar collapsible** + topbar (nama organisasi statis + breadcrumb + command search `Cmd+K`) — single-company: tidak ada workspace switcher (change 13b).
 - **Table** (TanStack Table): sorting, pagination server-side, row actions dropdown, confirmation dialog untuk aksi destruktif.
 - **Accessibility**: WCAG 2.1 AA — label form (`htmlFor`), keyboard navigation, focus-visible ring, color contrast, `aria-*` di custom components, status badge tidak andalkan warna saja.
 - **Empty state** dan **loading skeleton** wajib di setiap view table.
