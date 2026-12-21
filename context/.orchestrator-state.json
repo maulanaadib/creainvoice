@@ -8,10 +8,10 @@
   "milestone": "single-company",
   "concurrency": 1,
   "design_cadence": "per-feature",
-  "stage": "waves",
+  "stage": "pr-open",
   "preview": {
-    "url": null,
-    "dev_credentials": null
+    "url": "http://127.0.0.1:3000",
+    "dev_credentials": "username: superadmin; password: pada .env lokal (SEED_ADMIN_PASSWORD)"
   },
   "features": {
     "00": {
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T18:54:28Z"
+  "updated_at": "2026-12-21T20:05:57Z"
 }
