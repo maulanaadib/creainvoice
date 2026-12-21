@@ -241,7 +241,7 @@
     "13a": {
       "slug": "change-docker-2container",
       "spec": "context/feature-specs/13a-change-docker-2container.md",
-      "status": "in_progress",
+      "status": "done",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T10:09:47Z"
+  "updated_at": "2026-12-21T12:44:07Z"
 }
