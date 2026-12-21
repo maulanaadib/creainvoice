@@ -47,3 +47,10 @@ Verdict: **NOT READY — blocks-close open, satu putaran fix wajib sebelum miles
 ## Yang bersih (semua lens, terverifikasi)
 
 Penghapusan permukaan admin/onboarding/workspace tuntas tanpa referensi nyangkut; proxy publik/force-change utuh; `disableSignUp: true`; organisasi tunggal implisit + no-platform-bypass ter-pin test; `getOwnedOr404` benar (404 tanpa existence leak); pdf-service bind loopback + token HMAC + port 3001 tidak terpublikasi; entrypoint 2 proses gagal-cepat; seed satu org idempoten; tidak ada dependensi baru (justru 42 paket terbuang); tidak ada `.env` ter-track; emit audit tetap di service asal; schema Prisma & migrasi tidak berubah (sesuai scope limit 13b).
+
+## Addendum — Fix round & verdict akhir (orchestrator)
+
+- Fix commit: `3aa8e45` (branch fix/milestone-single-company-review), di-merge ke milestone sebagai `7909086`.
+- Orchestrator probe ulang tiap BC/SF ke kode hasil fix: BC-1 grep action mati = 0 hit dan `src/modules/organizations/` hanya `service.ts`; BC-2 gate `org.member.update` + redirect `/unauthorized` di page dan `organizationId: string` wajib di `listUsers`; BC-3 `userId_organizationId` membership check di suspend (688) dan activate (728); BC-4 `users-gate.test.ts` ada (5 test) + 4 assertion matriks `org.member.update`; SF-7 `POSTGRES_PASSWORD` wajib-env dan IP LAN hardcode hilang.
+- Orchestrator menjalankan suite penuh secara independen di wt-fixsc melawan Postgres compose: **670/670 tests, 54 files passed** (76s), typecheck builder bersih terkonfirmasi gate.
+- **Verdict akhir: READY — 0 blocks-close terbuka.** Item "Diterima" di atas tetap tercatat sebagai risiko diterima/debt, bukan penghalang PR.
