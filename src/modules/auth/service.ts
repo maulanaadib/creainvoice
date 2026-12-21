@@ -281,7 +281,7 @@ async function interceptSignIn(request: Request): Promise<Response> {
       return Response.json(
         {
           code: "FORBIDDEN",
-          message: "Organisasi Anda ditangguhkan oleh super admin. Hubungi administrator Anda.",
+          message: "Organisasi Anda ditangguhkan oleh administrator. Hubungi administrator Anda.",
         },
         { status: 403, headers: { "content-type": "application/json" } },
       );
@@ -555,6 +555,8 @@ export async function createUserByAdmin(
 }
 
 export interface ListUsersQuery {
+  /** Review fix BC-2: the caller's ACTIVE organization — the list never spans organizations. */
+  organizationId: string;
   page: number;
   pageSize: number;
   q?: string | undefined;
@@ -568,6 +570,8 @@ export async function listUsers(query: ListUsersQuery) {
   const q = (query.q ?? "").trim().slice(0, 100);
   const where: Prisma.userWhereInput = {
     AND: [
+      // Review fix BC-2: only accounts that belong to the caller's organization.
+      { memberships: { some: { organizationId: query.organizationId } } },
       q
         ? {
             OR: [
@@ -589,8 +593,11 @@ export async function listUsers(query: ListUsersQuery) {
     skip: (page - 1) * pageSize,
     take: pageSize,
     include: {
-      _count: { select: { memberships: true } },
-      memberships: { select: { role: true, organizationId: true }, where: { status: "ACTIVE" } },
+      _count: { select: { memberships: { where: { organizationId: query.organizationId } } } },
+      memberships: {
+        select: { role: true, organizationId: true },
+        where: { status: "ACTIVE", organizationId: query.organizationId },
+      },
     },
   });
   return {
@@ -672,6 +679,16 @@ export async function suspendUser(
 ): Promise<void> {
   const target = await db.user.findUnique({ where: { id: targetUserId } });
   if (!target) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
+  // Review fix BC-3: the target must be a member of the actor's organization —
+  // an OWNER of org A can never suspend an account that only belongs to org B.
+  if (!ctx.organizationId) {
+    throw new AppError("FORBIDDEN", "Tidak ada organisasi aktif.");
+  }
+  const membership = await db.membership.findUnique({
+    where: { userId_organizationId: { userId: target.id, organizationId: ctx.organizationId } },
+    select: { id: true },
+  });
+  if (!membership) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
   if (target.id === ctx.actorUserId) {
     throw new AppError("CONFLICT", "Anda tidak bisa menangguhkan akun sendiri.");
   }
@@ -684,7 +701,7 @@ export async function suspendUser(
       data: {
         status: "SUSPENDED",
         banned: true,
-        banReason: "Ditangguhkan oleh super admin",
+        banReason: "Ditangguhkan oleh administrator",
         banExpires: null,
       },
     }),
@@ -703,6 +720,15 @@ export async function suspendUser(
 export async function activateUser(targetUserId: string, ctx: AdminActorContext): Promise<void> {
   const target = await db.user.findUnique({ where: { id: targetUserId } });
   if (!target) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
+  // Review fix BC-3: same organization-membership check as suspendUser.
+  if (!ctx.organizationId) {
+    throw new AppError("FORBIDDEN", "Tidak ada organisasi aktif.");
+  }
+  const membership = await db.membership.findUnique({
+    where: { userId_organizationId: { userId: target.id, organizationId: ctx.organizationId } },
+    select: { id: true },
+  });
+  if (!membership) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
   if (target.status === "ACTIVE") {
     throw new AppError("CONFLICT", "User sudah berstatus aktif.");
   }

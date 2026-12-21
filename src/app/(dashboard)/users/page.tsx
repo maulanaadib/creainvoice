@@ -2,8 +2,10 @@
 // Change 13b — internal user management inside the dashboard (single-company):
 // the super-admin panel is gone, so an OWNER/ADMIN manages the instance's
 // accounts from here: list, create an account (temporary password, forced
-// change on first login), deactivate/reactivate. Authorization runs in the
-// service/action layer; this page only hides controls the caller may not use.
+// change on first login), deactivate/reactivate. Review fix BC-2: the read is
+// gated on `org.member.update` and the list is scoped to the caller's
+// organization; a STAFF/VIEWER who opens the URL directly lands on
+// /unauthorized without ever seeing another account.
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -44,8 +46,13 @@ export default async function UsersPage() {
   if (!session) redirect("/login");
 
   const scope = await resolveActiveOrgScope(session);
-  const mayManage = scope ? can("org.member.update", scope) : false;
-  const result = await listUsers({ page: 1, pageSize: USERS_PAGE_SIZE });
+  if (!scope || !can("org.member.update", scope)) redirect("/unauthorized");
+
+  const result = await listUsers({
+    organizationId: scope.organizationId,
+    page: 1,
+    pageSize: USERS_PAGE_SIZE,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,19 +64,8 @@ export default async function UsersPage() {
             organisasi dan wajib mengganti kata sandi sementara saat pertama kali masuk.
           </p>
         </div>
-        {mayManage ? <CreateUserDialog /> : null}
+        <CreateUserDialog />
       </div>
-
-      {!mayManage ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Akses baca saja</CardTitle>
-            <CardDescription>
-              Hanya OWNER atau ADMIN yang dapat membuat dan menonaktifkan pengguna.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ) : null}
 
       {result.rows.length === 0 ? (
         <Card>
@@ -117,7 +113,7 @@ export default async function UsersPage() {
                       {DATE_FORMAT.format(new Date(row.createdAt))}
                     </TableCell>
                     <TableCell className="text-right">
-                      {mayManage && row.id !== session.user.id ? (
+                      {row.id !== session.user.id ? (
                         <UserStatusToggleButton
                           userId={row.id}
                           status={row.status}

@@ -18,10 +18,9 @@
 // the label map (whose keys are unquoted identifiers, so they cannot match)
 // never passes by accident.
 //
-// The viewer half proves feature 09's dropdown/filter contract still covers
-// the whole enum: the select is built from Object.values(AuditAction) and
-// validated by adminAuditQuerySchema, and every action carries an Indonesian
-// label (Record<AuditAction, string> — typecheck already enforces presence).
+// The viewer half proves feature 11's dropdown/filter contract still covers
+// the whole enum: every action in AuditAction carries an Indonesian label
+// (Record<AuditAction, string> — typecheck already enforces presence).
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

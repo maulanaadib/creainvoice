@@ -7,7 +7,6 @@
 // never compares role strings on its own.
 
 import { log } from "@/modules/audit/service";
-import { findUserByIdentifier } from "@/modules/auth/service";
 import { AppError } from "@/lib/errors";
 import { assertCan, requireOrgScope } from "@/modules/permissions/service";
 import { auth } from "@/server/auth";
@@ -113,19 +112,31 @@ export async function getSingleOrganization() {
  * "Creainvoice" with the user as OWNER. When the user is not yet a member, an
  * ACTIVE membership is added. Idempotent — a user who already belongs is left
  * untouched (their role is never overwritten).
+ *
+ * Review fix SF-1/SF-2: OWNER is only granted when THIS call bootstraps a new
+ * organization; joining an existing organization without an explicit role
+ * defaults to STAFF. A caller-supplied organizationId that does not exist is
+ * NOT_FOUND — never a silent second organization.
  */
 export async function ensureUserOrganization(
   userId: string,
   options?: { organizationId?: string; role?: OrganizationRole; request?: Request | null },
 ): Promise<{ organizationId: string }> {
-  const role: OrganizationRole = options?.role ?? "OWNER";
-  let organization = options?.organizationId
-    ? await db.organization.findUnique({ where: { id: options.organizationId } })
-    : await getSingleOrganization();
+  let organization;
+  let bootstrapped = false;
+  if (options?.organizationId) {
+    organization = await db.organization.findUnique({ where: { id: options.organizationId } });
+    if (!organization) {
+      throw new AppError("NOT_FOUND", "Organisasi tidak ditemukan.");
+    }
+  } else {
+    organization = await getSingleOrganization();
+  }
   if (!organization) {
     organization = await db.organization.create({
       data: { name: "Creainvoice", slug: "creainvoice" },
     });
+    bootstrapped = true;
     await log({
       actorUserId: userId,
       organizationId: organization.id,
@@ -136,6 +147,7 @@ export async function ensureUserOrganization(
       request: options?.request ?? null,
     });
   }
+  const role: OrganizationRole = options?.role ?? (bootstrapped ? "OWNER" : "STAFF");
   const existing = await db.membership.findUnique({
     where: { userId_organizationId: { userId, organizationId: organization.id } },
   });
@@ -240,17 +252,6 @@ export async function getOrganizationDetail(request: Request, organizationId: st
   };
 }
 
-/** Non-removed memberships of the instance organization (member list UI). */
-export async function listOrganizationMembers(organizationId: string) {
-  return db.membership.findMany({
-    where: { organizationId, status: { not: "REMOVED" } },
-    include: {
-      user: { select: { id: true, username: true, name: true, email: true, status: true } },
-    },
-    orderBy: { joinedAt: "asc" },
-  });
-}
-
 // ─── Membership management (invitations + role assignment) ───────────────
 
 interface MembershipActor {
@@ -328,7 +329,14 @@ export async function inviteMember(
   request?: Request | null,
 ) {
   await authorizeMemberManagement(actor, input.organizationId);
-  const target = await findUserByIdentifier(input.identifier);
+  // Inline lookup (same rule as auth's findUserByIdentifier) so this module
+  // never imports auth — breaks the organizations ↔ auth cycle (SF-3).
+  const identifier = input.identifier.trim().toLowerCase();
+  const target = identifier
+    ? identifier.includes("@")
+      ? await db.user.findUnique({ where: { email: identifier } })
+      : await db.user.findUnique({ where: { username: identifier } })
+    : null;
   if (!target) {
     throw new AppError(
       "CONFLICT",

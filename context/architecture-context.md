@@ -81,9 +81,9 @@ The canonical list, decided once in Stage 5c so every feature uses the same name
 | `STORAGE_ROOT` | Root volume persistent | `./.data` (dev) | `/data` |
 | `UPLOAD_MAX_MB` | Max upload size (logo/signature/PO/proof) | `2` | `2` |
 | `DEFAULT_TIMEZONE` | Timezone bisnis default | `Asia/Jakarta` | `Asia/Jakarta` |
-| `SEED_ADMIN_USERNAME` | Seed super admin username | `superadmin` | not provisioned yet (set sekali, ganti password) |
-| `SEED_ADMIN_EMAIL` | Seed super admin email | `admin@example.test` | not provisioned yet |
-| `SEED_ADMIN_PASSWORD` | Seed super admin password | generated dev random | not provisioned yet (ganti setelah login pertama) |
+| `SEED_ADMIN_USERNAME` | Seed administrator username | `superadmin` | not provisioned yet (set sekali, ganti password) |
+| `SEED_ADMIN_EMAIL` | Seed administrator email | `admin@example.test` | not provisioned yet |
+| `SEED_ADMIN_PASSWORD` | Seed administrator password | generated dev random | not provisioned yet (ganti setelah login pertama) |
 | `BANK_ACCOUNT_ENCRYPTION_KEY` | Key encrypt nomor rekening at rest | dev key di `.env.local` | not provisioned yet (rotate di Coolify) |
 | `GLITCHTIP_DSN` | Error tracking DSN — dibaca/di-parse env, **tanpa SDK terpasang** (change 13c) | `none` (disabled in dev) | not provisioned yet (self-hosted GlitchTip) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Optional cloudflared tunnel (bukan service compose resmi sejak 13a — tambah manual di luar repo bila perlu) | not set | not provisioned yet (optional) |

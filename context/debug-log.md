@@ -7,6 +7,59 @@ time. Secrets are always `<REDACTED>`.
 
 ---
 
+## Milestone single-company review fix round (BC-1..BC-4, SF-1..SF-7)
+
+**Symptom (Step 0).** `context/.reviews/milestone-single-company.md` verdict NOT
+READY: four blocks-close (un-gated member actions; `/users` readable by any
+signed-in user and unscoped; suspend/activate without target-membership check;
+no action-layer test for STAFF/VIEWER) plus seven should-fix items. Expected:
+every BC/SF closed per the review document; probes named there return zero.
+
+**Files read first (Step 0):** `context/.reviews/milestone-single-company.md`
+(created by the review round) and `context/debug-log.md` (no prior entry for
+these — new to the loop).
+
+**Probes before edits (confirmed the review's claims):**
+- `grep -rn "listOrganizationMembers\|inviteMember\|assignRole" src tests` →
+  only `organizations/actions.ts` + `organizations/service.ts` (dead actions,
+  zero callers) → **confirmed**.
+- `grep -rn "listUsers" src tests` → only `users/page.tsx` + one test; service
+  `where` had no membership filter → **confirmed** (BC-2).
+- `suspendUser`/`activateUser` looked up `db.user.findUnique({id})` only; no
+  `membership` query → **confirmed** (BC-3).
+- `grep -rn "org.member.update" src tests` → only comments in
+  `organizations.test.ts`; zero test hits in the action layer → **confirmed** (BC-4).
+- `grep "modules/auth/service" src/modules/organizations/service.ts` → import
+  present (cycle with `auth/service.ts → organizations/service`) → **confirmed** (SF-3).
+
+**Fixes applied:** BC-1 deleted `organizations/actions.ts` (all four actions dead)
+and `listOrganizationMembers`; BC-2 page gate `can("org.member.update", scope)` →
+`redirect("/unauthorized")` (page restored at `(auth)/unauthorized`) and
+`listUsers` now requires `organizationId` and filters `memberships.some`;
+BC-3 `suspendUser`/`activateUser` require `ctx.organizationId` and a membership
+row for the target (else `NOT_FOUND`) before any mutation, action passes
+`scope.organizationId`; BC-4 matrix asserts + new `tests/integration/users-gate.test.ts`
+(5 tests, real action layer via `next/headers` mock). SF-1/SF-2
+`ensureUserOrganization`: OWNER only on the bootstrap branch, joining an
+existing org defaults to STAFF, unknown `organizationId` → `NOT_FOUND` (tests
+added in `single-company.test.ts`). SF-3 organizations no longer imports auth
+(inline identifier lookup). SF-4 named exception in
+`architecture-standards.md` §Dependency Direction. SF-5 copy "super admin" →
+"administrator/pemilik". SF-6 stale standards/comments synced. SF-7 compose
+`POSTGRES_PASSWORD` required (`:?`) + `DATABASE_URL` interpolates it, LAN IP
+removed from trusted origins default, `.env.example`/`README` document the
+test.env password match.
+
+**Verification:** `npm test` 670/670 (54 files, includes the new
+`users-gate.test.ts` and SF-1/SF-2 additions); lint 0 error (12 pre-existing
+warnings); `tsc --noEmit` 0; `npm run build` OK (route `/unauthorized` present);
+`docker compose config` fails without `POSTGRES_PASSWORD` and passes with it.
+First full `npm test` run had 2 `pdf-render.test.ts` page-count failures before
+`.next` existed (documented 13c gotcha: needs `npm run build` first) — rerun
+after build was green.
+
+---
+
 ## 13b acceptance E2E — 6 failures (tests 0a, 5, 6, 7, 8, 9)
 
 **Symptom (Step 0).** `npx playwright test tests/e2e/acceptance.spec.ts` →
