@@ -16,8 +16,9 @@ import {
   requireOrgScope,
 } from "@/modules/permissions/service";
 import { contactFormSchema, customerFormSchema } from "@/modules/customers/schema";
+import { auditFields, type OrgServiceContext } from "@/modules/shared/org-crud";
 import { db } from "@/server/db";
-import type { Customer, CustomerContact, OrganizationRole, Prisma } from "@prisma/client";
+import type { Customer, CustomerContact, Prisma } from "@prisma/client";
 import type { z } from "zod";
 
 export type CustomerFormInput = z.infer<typeof customerFormSchema>;
@@ -25,10 +26,8 @@ export type ContactFormInput = z.infer<typeof contactFormSchema>;
 
 // ─── Service context ──────────────────────────────────────────────────────
 
-export interface CustomerServiceContext {
-  scope: { organizationId: string; role: OrganizationRole; userId: string };
-  request?: Request | null;
-}
+/** The active-org context every caller passes (server action or test). */
+export type CustomerServiceContext = OrgServiceContext;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
@@ -171,13 +170,11 @@ async function writeAudit(
   metadata: Record<string, unknown>,
 ): Promise<void> {
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId: ctx.scope.organizationId,
+    ...auditFields(ctx),
     action,
     entityType: "customer",
     entityId,
     metadata,
-    request: ctx.request ?? null,
   });
 }
 

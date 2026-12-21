@@ -5,13 +5,13 @@
 // validation live in the service layer; this file only maps HTTP-ish inputs to
 // service calls and ActionResult (error-handling.md).
 
-import { actionRequest, formDataString, toActionError, zodFailure } from "@/lib/action";
+import { actionRequest, formDataString, runAction, zodFailure } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
 import { changeOwnPassword, changePasswordSchema } from "@/modules/auth/service";
 import { requireSession } from "@/server/session";
 
 export async function changeOwnPasswordAction(form: FormData): Promise<ActionResult> {
-  try {
+  return runAction("auth.actions", async () => {
     const session = await requireSession();
     const parsed = changePasswordSchema.safeParse({
       currentPassword: formDataString(form, "currentPassword"),
@@ -46,7 +46,5 @@ export async function changeOwnPasswordAction(form: FormData): Promise<ActionRes
       await actionRequest(),
     );
     return apiOk({});
-  } catch (error) {
-    return toActionError("auth.actions", error);
-  }
+  });
 }

@@ -18,7 +18,7 @@
 | PDF | Renderer PDF di dalam container app (`pdf-service/src/index.js` + Playwright Chromium, proses lokal `127.0.0.1:3001`) | Render HTML/CSS print → PDF A4 |
 | Storage | Local persistent volume `/data` | uploads + generated PDF, interface siap S3/MinIO |
 | Logging | pino → JSON structured stdout | Docker logs, no secret/PII |
-| Error tracking | GlitchTip (self-hosted Sentry-compatible) | Application error monitoring |
+| Error tracking | GlitchTip (self-hosted Sentry-compatible) | Application error monitoring — **env `GLITCHTIP_DSN` dibaca & divalidasi, SDK tidak terpasang** (change 13c: `@sentry/nextjs` dihapus karena tidak dipakai di `src/`); mengaktifkan monitoring berarti menambah SDK kembali, bukan sekadar mengisi DSN |
 | Hosting | Coolify + Docker Compose | 2 container: app (termasuk renderer PDF) + satu Postgres; cloudflared manual di luar repo bila perlu |
 
 ## System Boundaries
@@ -85,7 +85,7 @@ The canonical list, decided once in Stage 5c so every feature uses the same name
 | `SEED_ADMIN_EMAIL` | Seed super admin email | `admin@example.test` | not provisioned yet |
 | `SEED_ADMIN_PASSWORD` | Seed super admin password | generated dev random | not provisioned yet (ganti setelah login pertama) |
 | `BANK_ACCOUNT_ENCRYPTION_KEY` | Key encrypt nomor rekening at rest | dev key di `.env.local` | not provisioned yet (rotate di Coolify) |
-| `GLITCHTIP_DSN` | Error tracking DSN | `none` (disabled in dev) | not provisioned yet (self-hosted GlitchTip) |
+| `GLITCHTIP_DSN` | Error tracking DSN — dibaca/di-parse env, **tanpa SDK terpasang** (change 13c) | `none` (disabled in dev) | not provisioned yet (self-hosted GlitchTip) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Optional cloudflared tunnel (bukan service compose resmi sejak 13a — tambah manual di luar repo bila perlu) | not set | not provisioned yet (optional) |
 | `BACKUP_DEST` | **Script-only** (backup/restore, bukan env aplikasi): output direktori backup | not set (default `/backups`) | `/backups` (volume) |
 | `BACKUP_RETENTION_DAYS` | **Script-only**: hapus backup lebih tua dari N hari (min 1) | not set (default `30`) | `30` |

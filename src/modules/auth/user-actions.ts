@@ -7,7 +7,7 @@
 // requires a session first, then authorizes through the organization
 // permission (`org.member.update`) and defers to the auth service layer.
 
-import { actionRequest, formDataString, toActionError, zodFailure } from "@/lib/action";
+import { actionRequest, formDataString, runAction, zodFailure } from "@/lib/action";
 import { AppError } from "@/lib/errors";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
 import {
@@ -32,7 +32,7 @@ async function requireMemberManager() {
 export async function createInternalUserAction(
   form: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  try {
+  return runAction("auth.user-actions", async () => {
     const { session, scope } = await requireMemberManager();
     const parsed = adminCreateUserSchema.safeParse({
       username: formDataString(form, "username"),
@@ -48,31 +48,25 @@ export async function createInternalUserAction(
       request: await actionRequest(),
     });
     return apiOk({ id: created.id });
-  } catch (error) {
-    return toActionError("auth.user-actions", error);
-  }
+  });
 }
 
 export async function suspendInternalUserAction(form: FormData): Promise<ActionResult> {
-  try {
+  return runAction("auth.user-actions", async () => {
     const { session } = await requireMemberManager();
     const userId = formDataString(form, "userId");
     if (!userId) return apiFailure("VALIDATION_ERROR", "User tidak valid.");
     await suspendUser(userId, { actorUserId: session.user.id, request: await actionRequest() });
     return apiOk({});
-  } catch (error) {
-    return toActionError("auth.user-actions", error);
-  }
+  });
 }
 
 export async function activateInternalUserAction(form: FormData): Promise<ActionResult> {
-  try {
+  return runAction("auth.user-actions", async () => {
     const { session } = await requireMemberManager();
     const userId = formDataString(form, "userId");
     if (!userId) return apiFailure("VALIDATION_ERROR", "User tidak valid.");
     await activateUser(userId, { actorUserId: session.user.id, request: await actionRequest() });
     return apiOk({});
-  } catch (error) {
-    return toActionError("auth.user-actions", error);
-  }
+  });
 }

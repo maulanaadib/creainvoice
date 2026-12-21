@@ -7,10 +7,8 @@
 
 "use server";
 
-import { actionRequest, formDataString, toActionError, zodFailure } from "@/lib/action";
+import { formDataString, runAction, serviceContext, zodFailure } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
-import { requireSession } from "@/server/session";
-import { requireActiveOrgScope } from "@/modules/organizations/service";
 import { bankAccountSchema } from "@/modules/bank-accounts/schema";
 import {
   createBankAccount,
@@ -18,12 +16,6 @@ import {
   setDefaultBankAccount,
   updateBankAccount,
 } from "@/modules/bank-accounts/service";
-
-async function serviceContext() {
-  const session = await requireSession();
-  const scope = await requireActiveOrgScope(session);
-  return { scope, request: await actionRequest() };
-}
 
 function parseForm(form: FormData) {
   return bankAccountSchema.safeParse({
@@ -40,22 +32,20 @@ function parseForm(form: FormData) {
 export async function createBankAccountAction(
   form: FormData,
 ): Promise<ActionResult<{ bankAccountId: string }>> {
-  try {
+  return runAction("bank-accounts.actions", async () => {
     const ctx = await serviceContext();
     const parsed = parseForm(form);
     if (!parsed.success) return zodFailure(parsed.error);
 
     const account = await createBankAccount(parsed.data, ctx);
     return apiOk({ bankAccountId: account.id });
-  } catch (error) {
-    return toActionError("bank-accounts.actions", error);
-  }
+  });
 }
 
 export async function updateBankAccountAction(
   form: FormData,
 ): Promise<ActionResult<{ bankAccountId: string }>> {
-  try {
+  return runAction("bank-accounts.actions", async () => {
     const ctx = await serviceContext();
     const bankAccountId = formDataString(form, "bankAccountId");
     if (!bankAccountId) return apiFailure("VALIDATION_ERROR", "Rekening bank tidak valid.");
@@ -65,37 +55,31 @@ export async function updateBankAccountAction(
 
     const account = await updateBankAccount(bankAccountId, parsed.data, ctx);
     return apiOk({ bankAccountId: account.id });
-  } catch (error) {
-    return toActionError("bank-accounts.actions", error);
-  }
+  });
 }
 
 export async function deleteBankAccountAction(
   form: FormData,
 ): Promise<ActionResult> {
-  try {
+  return runAction("bank-accounts.actions", async () => {
     const ctx = await serviceContext();
     const bankAccountId = formDataString(form, "bankAccountId");
     if (!bankAccountId) return apiFailure("VALIDATION_ERROR", "Rekening bank tidak valid.");
 
     await deleteBankAccount(bankAccountId, ctx);
     return apiOk({});
-  } catch (error) {
-    return toActionError("bank-accounts.actions", error);
-  }
+  });
 }
 
 export async function setDefaultBankAccountAction(
   form: FormData,
 ): Promise<ActionResult<{ bankAccountId: string }>> {
-  try {
+  return runAction("bank-accounts.actions", async () => {
     const ctx = await serviceContext();
     const bankAccountId = formDataString(form, "bankAccountId");
     if (!bankAccountId) return apiFailure("VALIDATION_ERROR", "Rekening bank tidak valid.");
 
     const account = await setDefaultBankAccount(bankAccountId, ctx);
     return apiOk({ bankAccountId: account.id });
-  } catch (error) {
-    return toActionError("bank-accounts.actions", error);
-  }
+  });
 }
