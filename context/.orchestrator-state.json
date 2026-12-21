@@ -255,7 +255,7 @@
     "13b": {
       "slug": "change-single-company",
       "spec": "context/feature-specs/13b-change-single-company.md",
-      "status": "in_progress",
+      "status": "blocked",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
@@ -263,7 +263,7 @@
       "session_id": "ses_d663bedceffe0GsNWx5hryv3tO",
       "review_session_id": null,
       "test_session_id": null,
-      "block_reason": "",
+      "block_reason": "native builder model failures (takeover2 ses_d663bed step2 fail); delegated via cli-runner opencode title=creainvoice-13b-single-company in wt-13b, session_id pending runner completion",
       "note": "fresh builder session supersedes broken ses_d675e6965ffeSd5WJcuTW4KiiJ (3x model pipeline step1 fail)"
     },
     "13c": {
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T18:01:36Z"
+  "updated_at": "2026-12-21T18:06:17Z"
 }
