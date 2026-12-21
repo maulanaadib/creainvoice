@@ -12,6 +12,9 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- `04-invoice-engine-core` — SELESAI: semua item Check When Done lulus (unit+integration+edge 318/318 saat itu, production build lulus; lihat Current Phase).
+- `11-audit-backup-deploy-final` — SELESAI via sub-spec `11a-audit-maintenance`, `11b-backup-restore`, `11c-deploy-acceptance` (project GA; lihat Current Phase).
+
 - **Rename proyek menjadi `creainvoice` (2026-12-21):** identitas lama (`invoice-me`/`invoice_me`/`InvoiceFlow`) diganti menyeluruh menjadi `creainvoice`/`Creainvoice` di 82 file tracked (package name, judul/metadata UI, app-shell, `appName` Better Auth, metadata PDF producer/creator, compose + `.env.example` + `tests/test.env` termasuk user/password/nama DB Postgres → `creainvoice` dan test DB → `creainvoice_test`, script backup/restore, design frames + file `design/v4/creainvoice-v4.pen`, bundle `context/` + `AGENTS.md` + README). Kata generik “invoice” (dokumen/fitur) dan kontrak nomor `INV/SB/…` tidak diubah. Remote `origin` diarahkan ke `https://github.com/maulanaadib/creainvoice.git` (branch `main`, history dipertahankan). Catatan: sisa nama lama secara konstruksi hanya ada di `pdf-service/node_modules` yang ter-track (dibersihkan pada Fase Docker bersamaan dengan penggabungan pdf-service — lihat keputusan: target 2 container app+postgres, Fase A/B belum dieksekusi).
 
 
@@ -191,3 +194,46 @@ Update this file whenever the current phase, active feature, or implementation s
 - Feature 07 done: record payment, status PARTIALLY_PAID/PAID, proof upload, reversal, /payments list.
 - Feature 07 build notes: (1) **Port postgres host**: container compose (`creainvoice-postgres-1`) TIDAK mem-publish 5432 ke host sehingga test/migrate/next dev dari host gagal connect; sesi ini memakai container sementara `creainvoice-pg-host` (`docker run -d --name creainvoice-pg-host -e POSTGRES_USER=creainvoice -e POSTGRES_PASSWORD=creainvoice -p 127.0.0.1:5432:5432 postgres:16-alpine`) berisi DB `creainvoice_test` (dibuat global-setup) dan `creainvoice` (migrate deploy + seed `node prisma/seed.mjs`). **Hapus container ini bila sudah tidak perlu** (`docker rm -f creainvoice-pg-host`) karena memblokir `docker-compose.dev.yml` (juga ingin 5432). (2) Migrasi `20261008102333_payments` juga diterapkan manual ke DB `creainvoice` di dalam `creainvoice-postgres-1` via `docker exec psql -f migration.sql` + INSERT baris `_prisma_migrations` (checksum = base64(sha256(file))) supaya `migrate deploy` berikutnya tidak mengulang — checklist migrasi Docker tetap scope feature 11c. (3) **Bug `/customers` (fitur 03) ditemukan & didokumentasikan di Open Questions** — jangan diperbaiki di chat ini. (4) Server action smoke via curl tidak berhasil (Next/React menolak body RSC yang tidak valid dengan `Connection closed`) — jalur action divalidasi lewat kontrak kunci FormData (dibaca ulang `formDataString` vs `form.set`) dan service-nya tercakup integration test; render halaman diverifikasi dengan `next start -p 3100` + login email seed (`SEED_ADMIN_PASSWORD` ternyata berasal dari `.env` = `admin123verify`, bukan `.env.local`).
 - Bug t_5084d0fd session notes: (1) **Editor merender form DUA KALI** (`div.hidden.lg:flex` desktop + `div.lg:hidden` tab tablet/mobile) → id duplikat (`#invoice-type`, `item-unit-<rowkey>`, dll); locator E2E yang benar = `page.locator("div.hidden.lg\\:flex").locator("#id")` atau `.first()` yang secara kebetulan ambil salinan desktop — jangan pakai `getByLabel` untuk unit (match `Label sr-only` + trigger + input custom). (2) **`getByRole("option", { name: "Unit khusus..." })` tidak pernah match** — accessible name men-normalize whitespace, jadi pakai prefix regex `/^Unit khusus/` dan assert label penuh lewat `toContainText`. (3) **Autosave debounce 1s + `router.replace` pada save pertama** — jangan mengandalkan state popup antar-interaksi yang jauh; tiap alur editor di spec baru dibuka lewat `page.goto("/invoices/new")` segar. (4) **`SelectContent` di-portal ke body** → opsi hanya bisa dicari page-wide; paling satu popup terbuka pada satu waktu. (5) Dua suite (vitest + playwright) berjalan BERSAMAAN menghasilkan 4 kegagalan PDF palsu (`getByText('PDF siap')` timeout 180s + assertion body `undefined`) — jalankan E2E sendirian; retry bersih 16/16. (6) Scratch config `playwright.select-fix.config.ts` dipakai untuk menjalankan E2E ke dev server :3100 (compose app memegang :3000 dengan image lama) — **dihapus sebelum commit**; config resmi tetap :3000.
+
+
+## Context Bundle State
+
+Manifest bundle konteks — diverifikasi terhadap disk saat perubahan 13a disiapkan (2026-12-21).
+
+- `context/ai-workflow-rules.md` — exists — bundle
+- `context/architecture-context.md` — exists — bundle
+- `context/architecture-standards.md` — exists — bundle
+- `context/audit-docker-saas.md` — exists — bundle
+- `context/code-standards.md` — exists — bundle
+- `context/data-model.md` — exists — bundle
+- `context/debt-build-flake-global-error.md` — exists — bundle
+- `context/error-handling.md` — exists — bundle
+- `context/feature-specs/00-project-setup.md` — exists — bundle
+- `context/feature-specs/01-auth-multi-tenant.md` — exists — bundle
+- `context/feature-specs/02-onboarding-profile.md` — exists — bundle
+- `context/feature-specs/03-customers-projects.md` — exists — bundle
+- `context/feature-specs/04-invoice-engine-core.md` — exists — bundle
+- `context/feature-specs/05-invoice-issue-lifecycle.md` — exists — bundle
+- `context/feature-specs/06-invoice-preview-pdf.md` — exists — bundle
+- `context/feature-specs/07-payments.md` — exists — bundle
+- `context/feature-specs/08-dashboard-invoice-list.md` — exists — bundle
+- `context/feature-specs/09-super-admin-panel.md` — exists — bundle
+- `context/feature-specs/10-bank-signers.md` — exists — bundle
+- `context/feature-specs/11-audit-backup-deploy-final.md` — exists — bundle
+- `context/feature-specs/11a-audit-maintenance.md` — exists — bundle
+- `context/feature-specs/11b-backup-restore.md` — exists — bundle
+- `context/feature-specs/11c-deploy-acceptance.md` — exists — bundle
+- `context/feature-specs/12-change-ui-v4-bento.md` — exists — bundle
+- `context/feature-specs/13a-change-docker-2container.md` — exists — bundle
+- `context/feature-specs/13b-change-single-company.md` — exists — bundle
+- `context/feature-specs/13c-change-module-consolidation.md` — exists — bundle
+- `context/product-context.md` — exists — bundle
+- `context/progress-tracker.md` — exists — bundle
+- `context/project-overview.md` — exists — bundle
+- `context/security-standards.md` — exists — bundle
+- `context/testing-standards.md` — exists — bundle
+- `context/ui-context.md` — exists — bundle
+- `docs/CHECK.md` — exists — bundle
+- `context/debt.md` — will appear when used — /selcy-debt
+- `context/debug-log.md` — will appear when used — /selcy-debug
+- `context/.reviews/` — exists — /selcy-check review
