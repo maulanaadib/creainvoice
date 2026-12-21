@@ -255,12 +255,12 @@
     "13b": {
       "slug": "change-single-company",
       "spec": "context/feature-specs/13b-change-single-company.md",
-      "status": "pending",
+      "status": "in_progress",
       "needs_design": false,
       "has_design_artifacts": false,
       "design_approved": false,
       "design_approved_at": null,
-      "session_id": null,
+      "session_id": "ses_d675e6965ffeSd5WJcuTW4KiiJ",
       "review_session_id": null,
       "test_session_id": null,
       "block_reason": null,
@@ -282,5 +282,5 @@
     }
   },
   "created_at": "2026-12-21T10:09:30Z",
-  "updated_at": "2026-12-21T12:44:07Z"
+  "updated_at": "2026-12-21T12:44:19Z"
 }
