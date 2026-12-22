@@ -13,11 +13,16 @@ import { log } from "@/modules/audit/service";
 import { AppError } from "@/lib/errors";
 import { prepareImageUpload } from "@/lib/image";
 import { assertCan } from "@/modules/permissions/service";
+import {
+  auditFields,
+  getOwnedOr404,
+  type OrgServiceContext,
+} from "@/modules/shared/org-crud";
 import { SIGNERS_PAGE_SIZE, type SignerInput } from "@/modules/signers/schema";
 import { getStorageService } from "@/modules/storage";
 import { logger } from "@/server/logger";
 import { db } from "@/server/db";
-import type { OrganizationRole, Prisma, Signer } from "@prisma/client";
+import type { Prisma, Signer } from "@prisma/client";
 
 export {
   signerSchema,
@@ -25,10 +30,8 @@ export {
   type SignerInput,
 } from "@/modules/signers/schema";
 
-export interface SignerServiceContext {
-  scope: { organizationId: string; role: OrganizationRole; userId: string };
-  request?: Request | null;
-}
+/** The active-org context every caller passes (server action or test). */
+export type SignerServiceContext = OrgServiceContext;
 
 export interface SignerView {
   id: string;
@@ -106,10 +109,12 @@ export async function getSignerDetail(
   ctx: SignerServiceContext,
 ): Promise<SignerView> {
   assertCan("signer.view", ctx.scope);
-  const row = await db.signer.findFirst({
-    where: { id, organizationId: ctx.scope.organizationId },
-  });
-  if (!row) throw new AppError("NOT_FOUND", "Penanda tangan tidak ditemukan.");
+  const row = await getOwnedOr404(
+    db.signer,
+    id,
+    ctx.scope.organizationId,
+    "Penanda tangan tidak ditemukan.",
+  );
   return toSignerView(row);
 }
 
@@ -212,8 +217,7 @@ export async function createSigner(
   });
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "signer",
     entityId: signer.id,
@@ -223,7 +227,6 @@ export async function createSigner(
       isDefault: makeDefault,
       hasSignature: Boolean(signer.signatureImagePath),
     },
-    request: ctx.request ?? null,
   });
   return signer;
 }
@@ -236,8 +239,12 @@ export async function updateSigner(
 ): Promise<Signer> {
   assertCan("signer.update", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.signer.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Penanda tangan tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.signer,
+    id,
+    organizationId,
+    "Penanda tangan tidak ditemukan.",
+  );
 
   const wantDefault = input.isDefault ?? existing.isDefault;
   const becameDefault = wantDefault && !existing.isDefault;
@@ -269,8 +276,7 @@ export async function updateSigner(
   if (replacedSignature) await deleteStoredImage(existing.signatureImagePath);
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "signer",
     entityId: signer.id,
@@ -280,7 +286,6 @@ export async function updateSigner(
       isDefault: signer.isDefault,
       hasSignature: Boolean(signer.signatureImagePath),
     },
-    request: ctx.request ?? null,
   });
   return signer;
 }
@@ -292,8 +297,12 @@ export async function setDefaultSigner(
 ): Promise<Signer> {
   assertCan("signer.update", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.signer.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Penanda tangan tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.signer,
+    id,
+    organizationId,
+    "Penanda tangan tidak ditemukan.",
+  );
   if (existing.isDefault) return existing;
 
   const signer = await db.$transaction(async (tx) => {
@@ -307,13 +316,11 @@ export async function setDefaultSigner(
   });
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "signer",
     entityId: signer.id,
     metadata: { change: "defaultChanged", name: signer.name, isDefault: true },
-    request: ctx.request ?? null,
   });
   return signer;
 }
@@ -330,20 +337,22 @@ export async function deleteSigner(
 ): Promise<void> {
   assertCan("signer.delete", ctx.scope);
   const organizationId = ctx.scope.organizationId;
-  const existing = await db.signer.findFirst({ where: { id, organizationId } });
-  if (!existing) throw new AppError("NOT_FOUND", "Penanda tangan tidak ditemukan.");
+  const existing = await getOwnedOr404(
+    db.signer,
+    id,
+    organizationId,
+    "Penanda tangan tidak ditemukan.",
+  );
 
   await db.signer.delete({ where: { id: existing.id } });
   await deleteStoredImage(existing.signatureImagePath);
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "signer",
     entityId: existing.id,
     metadata: { change: "deleted", name: existing.name, wasDefault: existing.isDefault },
-    request: ctx.request ?? null,
   });
 }
 
@@ -406,8 +415,7 @@ export async function saveSigner(
   }
 
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId: ctx.scope.organizationId,
+    ...auditFields(ctx),
     action: "PROFILE_CHANGED",
     entityType: "signer",
     entityId: signer.id,
@@ -416,7 +424,6 @@ export async function saveSigner(
       name: signer.name,
       hasSignature: Boolean(signer.signatureImagePath),
     },
-    request: ctx.request ?? null,
   });
   return signer;
 }

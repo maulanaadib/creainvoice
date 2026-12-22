@@ -59,7 +59,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
-    // Public registration is disabled — super admin creates users (feature 01).
+    // Public registration is disabled — the organization administrator creates users (feature 01).
     disableSignUp: true,
     // SMTP hook point for a later feature, intentionally unset:
     //   sendResetPassword: async ({ url, user }) => { ... }

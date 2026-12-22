@@ -8,8 +8,9 @@
 //     id/enum ("DOWN_PAYMENT", "E_METERAI", a cuid, "__custom__")
 //   - the VALUE CONTRACT is unchanged: what lands in the database is still
 //     the raw id/enum (the label is display-only)
-//   - admin: the platform-role dialog trigger shows "User"/"Super Admin",
-//     never "USER"/"SUPER_ADMIN"
+//   - dashboard user management (change 13b): the "Peran di organisasi"
+//     trigger in the create-user dialog shows "Owner/Admin/Staff/Viewer",
+//     never the raw enum
 //
 // `./setup-env` MUST stay the first import (DATABASE_URL dari .env.local —
 // fixture rows harus masuk ke database yang dibaca dev server).
@@ -28,8 +29,6 @@ import type { OrganizationRole } from "@prisma/client";
 import { addMembership, createOrganization, createUser, type TestUser } from "../factories";
 
 let owner: TestUser;
-let target: TestUser;
-let superAdmin: TestUser;
 let organizationId: string;
 let profileId: string;
 let customerId: string;
@@ -71,11 +70,6 @@ test.describe("select trigger labels (card t_5084d0fd)", () => {
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     owner = await createUser({ username: `e2elabel.${Date.now().toString(36)}` });
-    target = await createUser({ username: `e2etarget.${Date.now().toString(36)}` });
-    superAdmin = await createUser({
-      username: `e2esuper.${Date.now().toString(36)}`,
-      platformRole: "SUPER_ADMIN",
-    });
 
     const org = await createOrganization("PT E2E Select Trigger Labels");
     organizationId = org.id;
@@ -131,7 +125,7 @@ test.describe("select trigger labels (card t_5084d0fd)", () => {
     await db.customer.deleteMany({ where: { organizationId } });
     await db.membership.deleteMany({ where: { organizationId } });
     await db.organization.deleteMany({ where: { id: organizationId } });
-    await db.user.deleteMany({ where: { id: { in: [owner.id, target.id, superAdmin.id] } } });
+    await db.user.deleteMany({ where: { id: owner.id } });
   });
 
   // The editor autosaves (debounced ~1s) and, on the FIRST successful save,
@@ -235,7 +229,18 @@ test.describe("select trigger labels (card t_5084d0fd)", () => {
       `Label Profile (${PROFILE_CODE})`,
       `Label Profile (${PROFILE_CODE})`,
     );
+    // Customer selection arms autosave (canAutosave needs profile + customer).
+    // The first save that follows calls router.replace → /invoices/<id>/edit,
+    // which REMOUNTS the editor from the server draft. If that remount lands
+    // mid-sequence it silently reverts everything typed after it — this spec
+    // used to fail intermittently with `unit: "Unit"` instead of the custom
+    // "m2". So let the draft settle here, BEFORE the remaining selectors.
     await selectAndExpectLabel(page, "#invoice-customer", CUSTOMER_NAME, CUSTOMER_NAME);
+    await expect(page).toHaveURL(/\/invoices\/[^/]+\/edit$/, { timeout: 30_000 });
+    await expect(page.getByTestId("autosave-indicator").first()).toContainText("Tersimpan", {
+      timeout: 30_000,
+    });
+
     await selectAndExpectLabel(
       page,
       "#bank-account",
@@ -285,8 +290,13 @@ test.describe("select trigger labels (card t_5084d0fd)", () => {
     });
 
     // The label is display-only: the row still carries the raw ids/enums.
+    // Scoped to THIS test's customer and ordered newest-first: a bare
+    // `findFirst({status:"DRAFT"})` returned whatever row Postgres happened to
+    // hand back first, which under a busy runner was an unrelated draft
+    // (invoiceType "FULL") instead of the one this test just saved.
     const draft = await db.invoice.findFirst({
-      where: { organizationId, status: "DRAFT" },
+      where: { organizationId, status: "DRAFT", customerId },
+      orderBy: { createdAt: "desc" },
       include: { items: true },
     });
     expect(draft).not.toBeNull();
@@ -299,26 +309,46 @@ test.describe("select trigger labels (card t_5084d0fd)", () => {
     expect(draft!.items[0]?.unit).toBe("m2");
   });
 
-  test("dialog platform role: trigger menampilkan label peran", async ({ page }) => {
-    await login(page, superAdmin);
-    await page.goto(`/admin/users/${target.id}`);
+  test("dialog pengguna: trigger peran menampilkan label, bukan enum", async ({ page }) => {
+    await login(page, owner);
+    await page.goto("/users");
 
-    // The select lives inside the dialog; the pending role is SUPER_ADMIN for
-    // a USER row, and the trigger already shows the label — never "SUPER_ADMIN".
-    await page.getByRole("button", { name: "Naikkan ke Super Admin" }).click();
-    const trigger = page.locator(`#role-${target.id}`);
-    await expect(trigger).toContainText("Super Admin");
-    await expect(trigger).not.toContainText("SUPER_ADMIN");
+    await page.getByRole("button", { name: "Buat user" }).click();
+    await expect(page.getByText("Buat pengguna baru")).toBeVisible();
 
-    // Choosing the other option flips the LABEL only; the value stays "USER".
+    // Default role is STAFF → the trigger already shows the label, never "STAFF".
+    const trigger = page.locator('button[aria-label="Peran di organisasi"]');
+    await expect(trigger).toContainText("Staff");
+    await expect(trigger).not.toContainText("STAFF");
+
+    // Choosing another option flips the LABEL only (the hidden input carries
+    // the enum value — verified by the created membership below).
     await trigger.click();
-    await page.getByRole("option", { name: /User — pengguna biasa/ }).click();
-    await expect(trigger).toContainText("User");
-    await expect(trigger).not.toContainText("USER —");
+    await page.getByRole("option", { name: "Viewer", exact: true }).click();
+    await expect(trigger).toContainText("Viewer");
+    await expect(trigger).not.toContainText("VIEWER");
 
-    // Close without submitting — this spec asserts labels, not role changes.
-    await page.getByRole("button", { name: "Batal" }).click();
-    const row = await db.user.findUnique({ where: { id: target.id } });
-    expect(row?.platformRole).toBe("USER");
+    // Create the account with the Viewer role and prove the VALUE contract:
+    // the database membership is VIEWER, the label was display-only.
+    const uniq = Date.now().toString(36);
+    await page.locator("#create-username").fill(`e2elabelviewer.${uniq}`);
+    await page.locator("#create-email").fill(`e2elabelviewer.${uniq}@test.local`);
+    await page.locator("#create-temp-password").fill("Temp-Label-12345");
+    await page.getByRole("button", { name: "Buat pengguna" }).click();
+    await expect(page.getByText("User dibuat", { exact: true })).toBeVisible();
+
+    const created = await db.user.findUnique({
+      where: { username: `e2elabelviewer.${uniq}` },
+    });
+    expect(created).not.toBeNull();
+    const membership = await db.membership.findFirst({
+      where: { userId: created!.id, organizationId },
+    });
+    expect(membership?.role).toBe("VIEWER");
+
+    // Cleanup the created account (scoped to this spec).
+    await db.membership.deleteMany({ where: { userId: created!.id } });
+    await db.account.deleteMany({ where: { userId: created!.id } });
+    await db.user.deleteMany({ where: { id: created!.id } });
   });
 });

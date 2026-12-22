@@ -1,6 +1,8 @@
 // src/modules/auth/service.ts
 // Feature 01 auth domain: login interception (lockout, suspend check, audit),
-// self-service password change, and super-admin user management.
+// self-service password change, and internal user management (change 13b:
+// single-company — accounts are created/managed from the dashboard, no
+// super-admin platform panel).
 //
 // The Better Auth HTTP handler is wrapped by handleAuthRequest so sign-in,
 // sign-out and change-password responses pass through our audit trail and the
@@ -11,11 +13,12 @@
 import { AppError } from "@/lib/errors";
 import { adminRoleForPlatform } from "@/lib/security";
 import { log } from "@/modules/audit/service";
+import { ensureUserOrganization } from "@/modules/organizations/service";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { logger } from "@/server/logger";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import type { PlatformRole, Prisma, UserStatus, user } from "@prisma/client";
+import type { Prisma, UserStatus, user } from "@prisma/client";
 import { z } from "zod";
 
 // ─── Lockout: per identifier (username/email) + IP, in-memory with TTL ───
@@ -144,8 +147,7 @@ export function findUserByIdentifier(identifier: string): Promise<user | null> {
 /**
  * Feature 09 (ratified suspend rule): sign-in is blocked when the user has at
  * least one ACTIVE membership and EVERY one of them lives in a suspended
- * organization. Zero memberships (fresh user / super admin) is NOT blocked —
- * they still need the onboarding wizard, and reads are never frozen.
+ * organization. Zero memberships is NOT blocked — reads are never frozen.
  */
 export async function blockedBySuspendedOrganization(userId: string): Promise<boolean> {
   const rows = await db.membership.findMany({
@@ -157,8 +159,11 @@ export async function blockedBySuspendedOrganization(userId: string): Promise<bo
 }
 
 /**
- * First login starts the session in the user's earliest active organization so
- * the dashboard and switcher have an active workspace without extra clicks.
+ * Change 13b (single-company): first login ensures the user belongs to the
+ * instance's single organization — auto-assign the earliest existing
+ * organization's membership, or create "Creainvoice" when none exists yet —
+ * then lands the session's activeOrganizationId there, so the dashboard opens
+ * directly with no wizard and no workspace picker.
  */
 async function ensureActiveOrganization(token: string, userId: string): Promise<void> {
   try {
@@ -166,19 +171,30 @@ async function ensureActiveOrganization(token: string, userId: string): Promise<
       where: { token },
       select: { id: true, activeOrganizationId: true },
     });
-    if (!session || session.activeOrganizationId) return;
-    // Prefer an ACTIVE organization over a suspended one (feature 09): the
-    // sign-in gate lets this user through because at least one membership is
-    // not suspended, so land the fresh session there first.
-    const first = await db.membership.findFirst({
-      where: { userId, status: "ACTIVE" },
-      orderBy: [{ organization: { status: "asc" } }, { joinedAt: "asc" }],
-      select: { organizationId: true },
-    });
-    if (first) {
+    if (!session) return;
+    let organizationId = session.activeOrganizationId ?? null;
+    const activeMembership = organizationId
+      ? await db.membership.findUnique({
+          where: { userId_organizationId: { userId, organizationId } },
+          select: { status: true },
+        })
+      : null;
+    if (!organizationId || !activeMembership || activeMembership.status !== "ACTIVE") {
+      // The user's OWN organization (there is only one per instance): the
+      // earliest ACTIVE membership. Only a user with NO active membership at
+      // all gets one created/assigned — an existing member is never moved to
+      // another organization by logging in.
+      const first = await db.membership.findFirst({
+        where: { userId, status: "ACTIVE" },
+        orderBy: [{ organization: { status: "asc" } }, { joinedAt: "asc" }],
+        select: { organizationId: true },
+      });
+      organizationId = first?.organizationId ?? (await ensureUserOrganization(userId)).organizationId;
+    }
+    if (organizationId && session.activeOrganizationId !== organizationId) {
       await db.session.update({
         where: { id: session.id },
-        data: { activeOrganizationId: first.organizationId },
+        data: { activeOrganizationId: organizationId },
       });
     }
   } catch (error) {
@@ -265,7 +281,7 @@ async function interceptSignIn(request: Request): Promise<Response> {
       return Response.json(
         {
           code: "FORBIDDEN",
-          message: "Organisasi Anda ditangguhkan oleh super admin. Hubungi administrator Anda.",
+          message: "Organisasi Anda ditangguhkan oleh administrator. Hubungi administrator Anda.",
         },
         { status: 403, headers: { "content-type": "application/json" } },
       );
@@ -392,7 +408,9 @@ export const adminCreateUserSchema = z.object({
     .string()
     .min(8, "Kata sandi minimal 8 karakter.")
     .max(128, "Kata sandi maksimal 128 karakter."),
-  platformRole: z.enum(["SUPER_ADMIN", "USER"]),
+  // Change 13b: no platform role in the UI — every new internal account is a
+  // plain USER; the optional organization role assigns their membership.
+  role: z.enum(["OWNER", "ADMIN", "STAFF", "VIEWER"]).optional(),
 });
 export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
 
@@ -463,10 +481,12 @@ export async function changeOwnPassword(
   });
 }
 
-// ─── Super-admin user management ─────────────────────────────────────────
+// ─── Internal user management (single-company, change 13b) ───────────────
 
 export interface AdminActorContext {
   actorUserId: string;
+  /** Change 13b: the manager's organization — the new account joins it. */
+  organizationId?: string | null;
   request?: Request | null;
 }
 
@@ -496,8 +516,8 @@ export async function createUserByAdmin(
           email,
           username,
           name: input.name?.trim() || username,
-          platformRole: input.platformRole,
-          role: adminRoleForPlatform(input.platformRole),
+          platformRole: "USER",
+          role: adminRoleForPlatform("USER"),
           mustChangePassword: true,
           status: "ACTIVE",
         },
@@ -514,23 +534,33 @@ export async function createUserByAdmin(
     throw error;
   }
 
+  // Change 13b: the new account immediately becomes a member of the
+  // instance's single organization (created when it does not exist yet), so
+  // the first login lands straight on the dashboard.
+  await ensureUserOrganization(created.id, {
+    organizationId: ctx.organizationId ?? undefined,
+    role: input.role ?? "STAFF",
+    request: ctx.request ?? null,
+  });
+
   await log({
     actorUserId: ctx.actorUserId,
     action: "USER_CREATED",
     entityType: "user",
     entityId: created.id,
-    metadata: { username, email, platformRole: input.platformRole },
+    metadata: { username, email, role: input.role ?? "STAFF" },
     request: ctx.request,
   });
   return { id: created.id, username: created.username ?? username, email: created.email };
 }
 
 export interface ListUsersQuery {
+  /** Review fix BC-2: the caller's ACTIVE organization — the list never spans organizations. */
+  organizationId: string;
   page: number;
   pageSize: number;
   q?: string | undefined;
   status?: UserStatus | undefined;
-  platformRole?: PlatformRole | undefined;
 }
 
 export async function listUsers(query: ListUsersQuery) {
@@ -540,6 +570,8 @@ export async function listUsers(query: ListUsersQuery) {
   const q = (query.q ?? "").trim().slice(0, 100);
   const where: Prisma.userWhereInput = {
     AND: [
+      // Review fix BC-2: only accounts that belong to the caller's organization.
+      { memberships: { some: { organizationId: query.organizationId } } },
       q
         ? {
             OR: [
@@ -550,7 +582,6 @@ export async function listUsers(query: ListUsersQuery) {
           }
         : {},
       query.status ? { status: query.status } : {},
-      query.platformRole ? { platformRole: query.platformRole } : {},
     ],
   };
   const total = await db.user.count({ where });
@@ -561,7 +592,13 @@ export async function listUsers(query: ListUsersQuery) {
     orderBy: { createdAt: "desc" },
     skip: (page - 1) * pageSize,
     take: pageSize,
-    include: { _count: { select: { memberships: true } } },
+    include: {
+      _count: { select: { memberships: { where: { organizationId: query.organizationId } } } },
+      memberships: {
+        select: { role: true, organizationId: true },
+        where: { status: "ACTIVE", organizationId: query.organizationId },
+      },
+    },
   });
   return {
     rows: rows.map((u) => ({
@@ -569,7 +606,7 @@ export async function listUsers(query: ListUsersQuery) {
       username: u.username,
       name: u.name,
       email: u.email,
-      platformRole: u.platformRole,
+      role: u.memberships[0]?.role ?? null,
       status: u.status,
       mustChangePassword: u.mustChangePassword,
       createdAt: u.createdAt,
@@ -642,6 +679,16 @@ export async function suspendUser(
 ): Promise<void> {
   const target = await db.user.findUnique({ where: { id: targetUserId } });
   if (!target) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
+  // Review fix BC-3: the target must be a member of the actor's organization —
+  // an OWNER of org A can never suspend an account that only belongs to org B.
+  if (!ctx.organizationId) {
+    throw new AppError("FORBIDDEN", "Tidak ada organisasi aktif.");
+  }
+  const membership = await db.membership.findUnique({
+    where: { userId_organizationId: { userId: target.id, organizationId: ctx.organizationId } },
+    select: { id: true },
+  });
+  if (!membership) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
   if (target.id === ctx.actorUserId) {
     throw new AppError("CONFLICT", "Anda tidak bisa menangguhkan akun sendiri.");
   }
@@ -654,7 +701,7 @@ export async function suspendUser(
       data: {
         status: "SUSPENDED",
         banned: true,
-        banReason: "Ditangguhkan oleh super admin",
+        banReason: "Ditangguhkan oleh administrator",
         banExpires: null,
       },
     }),
@@ -673,6 +720,15 @@ export async function suspendUser(
 export async function activateUser(targetUserId: string, ctx: AdminActorContext): Promise<void> {
   const target = await db.user.findUnique({ where: { id: targetUserId } });
   if (!target) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
+  // Review fix BC-3: same organization-membership check as suspendUser.
+  if (!ctx.organizationId) {
+    throw new AppError("FORBIDDEN", "Tidak ada organisasi aktif.");
+  }
+  const membership = await db.membership.findUnique({
+    where: { userId_organizationId: { userId: target.id, organizationId: ctx.organizationId } },
+    select: { id: true },
+  });
+  if (!membership) throw new AppError("NOT_FOUND", "User tidak ditemukan.");
   if (target.status === "ACTIVE") {
     throw new AppError("CONFLICT", "User sudah berstatus aktif.");
   }

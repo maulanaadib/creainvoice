@@ -14,7 +14,7 @@ import type { ProfileView } from "@/modules/profiles/service";
 import type { BankAccountView } from "@/modules/bank-accounts/service";
 import type { SignerView } from "@/modules/signers/service";
 import { bannerError, fieldError } from "@/components/forms/form-utils";
-import { LogoUploader } from "@/components/onboarding/logo-uploader";
+import { LogoUploader } from "@/components/profiles/logo-uploader";
 import {
   InvoicePreview,
   previewDataFromProfile,

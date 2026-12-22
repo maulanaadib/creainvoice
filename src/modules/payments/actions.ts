@@ -8,26 +8,18 @@
 "use server";
 
 import {
-  actionRequest,
   formDataString,
-  toActionError,
+  runAction,
+  serviceContext,
   zodFailure,
 } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
-import { requireSession } from "@/server/session";
-import { requireActiveOrgScope } from "@/modules/organizations/service";
 import { recordPaymentSchema } from "@/modules/payments/schema";
 import {
   deletePayment,
   recordPayment,
   type PaymentOutcome,
 } from "@/modules/payments/service";
-
-async function serviceContext() {
-  const session = await requireSession();
-  const scope = await requireActiveOrgScope(session);
-  return { scope, request: await actionRequest() };
-}
 
 /**
  * Record a payment: date, amount, method, optional reference/notes and an
@@ -38,7 +30,7 @@ async function serviceContext() {
 export async function recordPaymentAction(
   form: FormData,
 ): Promise<ActionResult<PaymentOutcome>> {
-  try {
+  return runAction("payments.actions", async () => {
     const ctx = await serviceContext();
     const raw: Record<string, unknown> = {
       invoiceId: formDataString(form, "invoiceId"),
@@ -60,9 +52,7 @@ export async function recordPaymentAction(
       proof: file,
     });
     return apiOk(outcome);
-  } catch (error) {
-    return toActionError("payments.actions", error);
-  }
+  });
 }
 
 /** Reversal (OWNER/ADMIN): removes the payment, recomputes the invoice's
@@ -71,7 +61,7 @@ export async function recordPaymentAction(
 export async function deletePaymentAction(
   values: { paymentId: string },
 ): Promise<ActionResult<PaymentOutcome>> {
-  try {
+  return runAction("payments.actions", async () => {
     const ctx = await serviceContext();
     if (!values.paymentId) {
       return apiFailure("VALIDATION_ERROR", "Pembayaran tidak valid.");
@@ -79,7 +69,5 @@ export async function deletePaymentAction(
 
     const outcome = await deletePayment(values.paymentId, ctx);
     return apiOk(outcome);
-  } catch (error) {
-    return toActionError("payments.actions", error);
-  }
+  });
 }

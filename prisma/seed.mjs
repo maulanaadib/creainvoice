@@ -1,22 +1,23 @@
-// prisma/seed.mjs — idempotent acceptance seed (feature 01 super admin +
-// feature-03 demo workspace + feature-11C Karya Nusantara acceptance sample).
-// Plain Node ESM so `prisma db seed` and the Docker entrypoint work without
-// a TS loader. (The calculation/numbering logic below mirrors the app's
-// decimal.js engines — see src/modules/invoices/calculation.ts — but is
-// inlined here because this file cannot import TypeScript directly.)
+// prisma/seed.mjs — idempotent first-run seed for the single-company instance
+// (change 13b). Plain Node ESM so `prisma db seed` and the Docker entrypoint
+// work without a TS loader. (The calculation/numbering arithmetic below
+// mirrors the app's decimal.js engines — see
+// src/modules/invoices/calculation.ts — but is inlined here because this file
+// cannot import TypeScript directly.)
 //
 // Reads SEED_ADMIN_USERNAME / SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD from the
 // environment (falling back to .env.local / .env), then upserts:
-//   - user (SUPER_ADMIN, ACTIVE, mustChangePassword=false, admin-plugin role)
+//   - user (ACTIVE, mustChangePassword=false, admin-plugin role USER)
 //   - credential account carrying the Better Auth password hash
 //
-// Feature 03 demo data (so the seeded install has a real customer list):
-//   - organization "workspace-demo" with the seed admin as OWNER membership
-//   - customer "PT Dharma Polimetal Tbk" (+ primary PIC)
-//   - PURCHASE_ORDER project reference 5198021181
-// The customer/project are created only when absent — re-running is a no-op.
+// Change 13b: the instance owns EXACTLY ONE organization. The seed produces
+// that one organization (Karya Nusantara, slug karya-nusantara) with the seed
+// user as OWNER, plus the invoice profile/bank/signer/customer/PO and the
+// acceptance invoice. Re-running is a no-op (idempotent) and never creates a
+// second organization. The invoice number contract INV/SB/VII/2026/001 is
+// preserved.
 //
-// Feature 11C acceptance sample (master prompt bagian 33):
+// Acceptance sample (master prompt bagian 33):
 //   - organization "Karya Nusantara" (slug: karya-nusantara)
 //   - profile SB (Yogyakarta, WhatsApp 0812 3456 7890, pola INV/{CODE}/{ROMAN_MONTH}/{YYYY}/{SEQ:3})
 //   - bank Mandiri 1234567890123 (encrypted at rest via BANK_ACCOUNT_ENCRYPTION_KEY)
@@ -125,6 +126,42 @@ function renderNumber(pattern, code, date, seq) {
     .replace("{SEQ:3}", String(seq).padStart(3, "0"));
 }
 
+/**
+ * Advances the InvoiceSequence bucket the seeded invoice was drawn from.
+ *
+ * Mirror of sequenceKeyFor in src/modules/invoices/numbering-core.ts (YEARLY
+ * policy → the calendar year) — inlined because this file cannot import
+ * TypeScript. The bucket row MUST exist and hold the sequence number the seed
+ * actually consumed: the app's allocator starts at `currentValue + 1`, so an
+ * empty bucket hands out `001` again and the insert dies on the unique
+ * [organizationId, number] constraint. Raises the counter only — a bucket that
+ * has already moved past the seeded value (real invoices issued later) is left
+ * untouched, keeping the seed idempotent.
+ */
+async function ensureSequenceBucket(profileId, sequenceResetPolicy, date, consumed) {
+  const sequenceKey =
+    sequenceResetPolicy === "MONTHLY"
+      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+      : sequenceResetPolicy === "NEVER"
+        ? "*"
+        : String(date.getFullYear());
+  const existing = await prisma.invoiceSequence.findUnique({
+    where: { invoiceProfileId_sequenceKey: { invoiceProfileId: profileId, sequenceKey } },
+  });
+  if (!existing) {
+    await prisma.invoiceSequence.create({
+      data: { invoiceProfileId: profileId, sequenceKey, currentValue: consumed },
+    });
+    return;
+  }
+  if (existing.currentValue < consumed) {
+    await prisma.invoiceSequence.update({
+      where: { id: existing.id },
+      data: { currentValue: consumed },
+    });
+  }
+}
+
 // Minimal terbilang for the acceptance fixture value (spec 33: grandTotal must
 // be 2.250.000 → "Dua juta dua ratus lima puluh ribu rupiah"). The full
 // implementation lives in src/lib/terbilang.ts (unit-tested); this inline
@@ -222,15 +259,17 @@ async function main() {
   });
 
   const userData = {
-    name: "Super Admin",
+    name: "Pemilik",
     email,
     emailVerified: true,
     username,
-    platformRole: "SUPER_ADMIN",
+    // Change 13b: no platform role surface — the seed user is a regular USER
+    // that owns the instance's single organization.
+    platformRole: "USER",
     mustChangePassword: false,
     status: "ACTIVE",
     // Better Auth admin plugin mirror of platformRole (adminRoles: ["SUPER_ADMIN"]).
-    role: "SUPER_ADMIN",
+    role: "USER",
     banned: false,
     banReason: null,
     banExpires: null,
@@ -260,91 +299,13 @@ async function main() {
   }
 
   console.log(
-    `[seed] super admin ready: username=${username} email=${email} (id=${user.id})`,
+    `[seed] first user ready: username=${username} email=${email} (id=${user.id})`,
   );
 
-  // ── Feature 03 demo workspace ────────────────────────────────────────────
-  // A real organization with one customer, one PIC and one PO reference so a
-  // freshly seeded install has something to browse and search ("Dharma").
-  const orgData = { name: "Workspace Demo", slug: "workspace-demo", status: "ACTIVE" };
-  const demoOrg = await prisma.organization.upsert({
-    where: { slug: orgData.slug },
-    update: orgData,
-    create: orgData,
-  });
-
-  const membership = await prisma.membership.findUnique({
-    where: {
-      userId_organizationId: { userId: user.id, organizationId: demoOrg.id },
-    },
-  });
-  if (membership) {
-    await prisma.membership.update({
-      where: { id: membership.id },
-      data: { role: "OWNER", status: "ACTIVE" },
-    });
-  } else {
-    await prisma.membership.create({
-      data: { userId: user.id, organizationId: demoOrg.id, role: "OWNER", status: "ACTIVE" },
-    });
-  }
-
-  const customerData = {
-    organizationId: demoOrg.id,
-    companyName: "PT Dharma Polimetal Tbk",
-    legalName: "PT Dharma Polimetal Tbk",
-    businessType: "Manufaktur",
-    city: "Bekasi",
-    province: "Jawa Barat",
-    country: "Indonesia",
-    isActive: true,
-    deletedAt: null,
-  };
-  const customer = await prisma.customer.upsert({
-    where: { id: "seed_customer_dharma" },
-    update: customerData,
-    create: { id: "seed_customer_dharma", ...customerData },
-  });
-
-  const picCount = await prisma.customerContact.count({ where: { customerId: customer.id } });
-  if (picCount === 0) {
-    await prisma.customerContact.create({
-      data: {
-        customerId: customer.id,
-        name: "Bagas Prasetyo",
-        title: "Procurement Manager",
-        division: "Purchasing",
-        isPrimary: true,
-      },
-    });
-  }
-
-  const projectCount = await prisma.projectReference.count({
-    where: { organizationId: demoOrg.id, referenceNumber: "5198021181" },
-  });
-  if (projectCount === 0) {
-    await prisma.projectReference.create({
-      data: {
-        organizationId: demoOrg.id,
-        customerId: customer.id,
-        referenceType: "PURCHASE_ORDER",
-        referenceNumber: "5198021181",
-        referenceDate: new Date(Date.UTC(2026, 8, 14)),
-        title: "Pengadaan Bracket Frame Assembly",
-        workValue: "487500000",
-        currency: "IDR",
-        startDate: new Date(Date.UTC(2026, 9, 1)),
-        endDate: new Date(Date.UTC(2026, 10, 30)),
-        status: "ACTIVE",
-      },
-    });
-  }
-
-  console.log(
-    `[seed] demo workspace ready: org=${demoOrg.slug} customer=${customer.companyName} (PO 5198021181)`,
-  );
-
-  // ── Feature 11C: Karya Nusantara acceptance sample ─────────────────────────
+  // ── The instance's SINGLE organization + acceptance sample ───────────────
+  // Change 13b: exactly one organization per instance. The seed reuses the
+  // Karya Nusantara row (slug karya-nusantara) so the invoice number contract
+  // INV/SB/VII/2026/001 and the acceptance fixtures stay stable.
   const sbOrg = await prisma.organization.upsert({
     where: { slug: "karya-nusantara" },
     update: { name: "Karya Nusantara" },
@@ -365,6 +326,21 @@ async function main() {
     where: { organizationId: sbOrg.id, number: "INV/SB/VII/2026/001" },
   });
   if (sbInvoice) {
+    // An install seeded before the bucket was tracked has the invoice but an
+    // empty InvoiceSequence row — heal it here, or the first invoice a user
+    // issues collides with 001. Idempotent: raises the counter only.
+    const seededProfile = await prisma.invoiceProfile.findUnique({
+      where: { id: sbInvoice.profileId },
+      select: { id: true, sequenceResetPolicy: true },
+    });
+    if (seededProfile) {
+      await ensureSequenceBucket(
+        seededProfile.id,
+        seededProfile.sequenceResetPolicy,
+        sbInvoice.invoiceDate,
+        1,
+      );
+    }
     // Earlier seeds wrote the calculation snapshot flat (no `calc`), which
     // crashed the print route ("Cannot read properties of undefined (reading
     // taxIncludedInTotal)"). Repair such rows in place instead of skipping —
@@ -603,6 +579,12 @@ async function main() {
       },
     },
   });
+
+  // The invoice above consumed sequence value 1 from the profile's bucket. The
+  // bucket row MUST record that, or the first invoice a user issues starts at
+  // 001 again and the insert dies on the unique [organizationId, number]
+  // constraint. Written in the same run as the invoice, right after it.
+  await ensureSequenceBucket(sbProfile.id, sbProfile.sequenceResetPolicy, invoiceDate, nextSeq);
 
   console.log(
     `[seed] acceptance sample ready: ${invoice.number} (${terbilang(invoice.grandTotal.toString())})`,

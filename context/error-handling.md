@@ -46,7 +46,7 @@ One shape for every API response, success and failure. A client can rely on it e
 - **pino structured JSON ke stdout** (Docker logs menangkap). Level: `info` (lifecycle), `warn` (validasi/authorization failure), `error` (internal error).
 - Log fields stabil: `timestamp`, `level`, `msg`, `module`, `action`, `userId` (jika ada), `organizationId` (jika ada), `requestId`.
 - **Tidak boleh muncul di log**: password, token, `BETTER_AUTH_SECRET`, `INTERNAL_PDF_SECRET`, encryption key, nomor rekening lengkap, NPWP, email user di level info (hanya userId hashed).
-- Audit action dicatat terpisah ke `AuditLog` table (bukan hanya log), karena ini yang dipakai panel admin.
+- Audit action dicatat terpisah ke `AuditLog` table (bukan hanya log), karena ini yang dipakai untuk penelusuran audit internal.
 
 ## Observability
 

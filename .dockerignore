@@ -1,20 +1,22 @@
 # ─── creainvoice Docker ignore ─────────────────────────────────────────────────
+#
+# Change 13a: the image is built from a fresh clone with `npm ci` (root) and
+# `npm ci --prefix pdf-service` inside the build stage — host node_modules and
+# host .next artifacts are NEVER copied into the build context.
+# (Dependencies + Chromium are installed during the build.)
 
-# App node_modules are copied directly (npm registry not available inside build)
-# pdf-service/node_modules are also copied from host
+# Host-installed dependencies — the build installs its own from the lockfiles.
+node_modules/
+pdf-service/node_modules/
 
-# Build output (exclude cache but include the standalone output needed by Dockerfile)
-.next/*
-!.next/standalone
-!.next/static
-# Warm turbopack/font cache from the host — lets an offline build stage reuse
-# fetches (fonts) that already happened; a fresh machine simply rebuilds it.
-!.next/cache
+# Build output — the build stage runs `next build` itself.
+.next/
 out/
 build/
 
 # Local dev data
 .data/
+.data-test/
 
 # Environment secrets — NEVER enter the image. Runtime values come from the
 # compose/Coolify environment; the build stage exports its own placeholders.

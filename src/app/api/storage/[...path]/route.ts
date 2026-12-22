@@ -31,8 +31,8 @@ async function authorizeOrganizationPath(path: string): Promise<void> {
     },
     select: { status: true },
   });
-  const isSuperAdmin = session.user.platformRole === "SUPER_ADMIN";
-  if (!isSuperAdmin && (!membership || membership.status !== "ACTIVE")) {
+  // Change 13b: no super-admin bypass — only an ACTIVE member may read.
+  if (!membership || membership.status !== "ACTIVE") {
     throw new AppError("NOT_FOUND", "File tidak ditemukan.");
   }
 }

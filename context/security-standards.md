@@ -15,10 +15,10 @@ Non negotiable rules. Every feature spec inherits these; a feature may add to th
 
 ## Authorization
 
-- **Org scoping wajib**: setiap query/mutation data bisnis harus di-scope `organizationId` dari session membership aktif. Tidak ada exception untuk user biasa.
+- **Org scoping wajib**: setiap query/mutation data bisnis harus di-scope `organizationId` dari session membership aktif. Tidak ada exception (single-company: organisasi tunggal instance ini, diisi otomatis ke session).
 - **Central permission service** (`modules/permissions`): satu fungsi `can(action, resource, ctx)`. Role string (`OWNER`/`ADMIN`/`STAFF`/`VIEWER`) hanya hidup di satu tempat (matrix permission), tidak disebar sebagai perbandingan string acak di banyak file.
 - **Cegah IDOR**: resource id yang direquest diverifikasi kepemilikannya terhadap org session. `getInvoice(id, ctx)` → 404 jika bukan milik org session, bukan leak data.
-- **Super admin** (`SUPER_ADMIN` platform role) dapat melihat data lintas org untuk support, **tetapi setiap view sensitif dan download tercatat di audit log**.
+- **Single-company (change 13b):** satu instance melayani satu organisasi. Tidak ada super admin platform yang dapat melihat data lintas organisasi; setiap akses data bisnis dibatasi oleh org scope membership aktif, tanpa bypass. Kolom `platformRole` tetap di skema untuk kompatibilitas data, tetapi tidak memberi hak istimewa di UI maupun service. Tidak ada pendaftaran publik; akun internal dibuat Owner/Admin dari halaman Pengguna.
 - Matrix role organization:
   - **OWNER** — seluruh akses org: kelola anggota, profile, hapus draft, issue, batalkan, lihat laporan.
   - **ADMIN** — sama dengan owner kecuali hapus organization dan pindah kepemilikan.

@@ -1,13 +1,14 @@
-# ─── creainvoice — multi-stage production image ──────────────────────────────
+# ─── creainvoice — multi-stage production image (app + PDF renderer) ─────────
 #
-# Build must work in TWO environments from the same file:
-#   1. Coolify / any machine with npm access — `npm ci` installs from the
-#      lockfile inside the build stage (git clone has no artifacts).
-#   2. Air-gapped host where the repo already has node_modules + a built .next
-#      (this project's dev machine) — `npm ci` fails, the fallback removes the
-#      partial install and `COPY . .` supplies the host-installed tree.
-# Either way the build stage ends with a full dependency set and runs
-# `prisma generate` + `npm run build` itself.
+# Change 13a: ONE app image carries both the Next.js server and the PDF
+# renderer (pdf-service/src/index.js, Playwright Chromium). docker-entrypoint.sh
+# starts the renderer on 127.0.0.1:3001 and then the Next server — the
+# renderer port is never published to the host.
+#
+# Build works from a fresh clone: `npm ci` (root) and `npm ci --prefix
+# pdf-service` install from the committed lockfiles, and Chromium + its
+# system libraries are installed into the image on top of node:22-bookworm-slim
+# (no host node_modules, no host .next artifacts needed).
 #
 # The Prisma migration CLI (a devDependency) is NOT part of Next's standalone
 # output — the entrypoint needs it for `prisma migrate deploy`, so its
@@ -21,7 +22,8 @@ FROM node:22-bookworm AS libs
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    CI=1
+    CI=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # The slim image ships no `openssl` binary — without it Prisma cannot detect
 # the platform (it would default to openssl-1.1.x and try to DOWNLOAD engines
@@ -30,11 +32,19 @@ COPY --from=libs /usr/lib/x86_64-linux-gnu/libssl.so.3 /usr/lib/x86_64-linux-gnu
 COPY --from=libs /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
 COPY --from=libs /usr/bin/openssl /usr/bin/openssl
 
-# Dependencies: prefer the npm cache, fall back to the registry (Coolify),
-# fall back to host-installed node_modules when neither is reachable.
+# App dependencies from the lockfile (official path — no host node_modules).
 COPY package.json package-lock.json ./
-RUN npm ci --prefer-offline --no-audit --no-fund \
-    || { echo "[build] npm ci unavailable — falling back to host node_modules from the build context"; rm -rf node_modules; }
+RUN npm ci --no-audit --no-fund
+
+# PDF renderer dependencies from its own lockfile.
+COPY pdf-service/package.json pdf-service/package-lock.json ./pdf-service/
+RUN npm ci --prefix pdf-service --no-audit --no-fund
+
+# Chromium for the renderer (same playwright version as pdf-service/package.json).
+# The browser binary goes into /ms-playwright (copied to the runner below);
+# its OS libraries are installed in the RUNNER stage — the build stage never
+# runs Chromium.
+RUN npx --prefix pdf-service playwright install chromium
 
 COPY . .
 # DATABASE_URL below is a placeholder for schema parsing only — generate
@@ -78,12 +88,25 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 COPY --from=libs /usr/lib/x86_64-linux-gnu/libssl.so.3 /usr/lib/x86_64-linux-gnu/libssl.so.3
 COPY --from=libs /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
 # openssl CLI so the Prisma migrate engine can detect the platform offline
 # (same reason as the build stage — no download, no network needed at start).
 COPY --from=libs /usr/bin/openssl /usr/bin/openssl
+
+# Chromium + its system libraries for the in-container PDF renderer.
+COPY --from=build /ms-playwright /ms-playwright
+
+# PDF renderer runtime deps (installed BEFORE dropping to the non-root user):
+# the renderer runs inside THIS container, so Chromium's OS libraries must be
+# present in the runner too — not only in the build stage. `install-deps`
+# reads the exact package list for the pinned Playwright version; it needs the
+# playwright CLI from pdf-service/node_modules (copied here, then reused by
+# the renderer below).
+COPY --from=build /app/pdf-service/node_modules ./pdf-service/node_modules
+RUN node pdf-service/node_modules/playwright-core/cli.js install-deps chromium
 
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs \
@@ -98,6 +121,12 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/scripts ./scripts
+# PDF renderer: source + manifest (Chromium lives in /ms-playwright above,
+# node_modules was copied above for the install-deps step). Runs as a local
+# loopback process started by the entrypoint — its code/behaviour is
+# unchanged (change 13a scope).
+COPY --from=build /app/pdf-service/src ./pdf-service/src
+COPY --from=build /app/pdf-service/package.json ./pdf-service/package.json
 # Extra runtime tooling NOT part of Next's standalone trace, but needed by the
 # entrypoint scripts: the Prisma migration CLI (migrate deploy) and
 # better-auth (seed.mjs hashes the seed admin password with the SAME hasher

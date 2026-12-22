@@ -26,8 +26,9 @@ Microservices membeli independent deploy dengan menambah distributed-system fail
 | `modules/storage` | StorageService interface (local + S3-ready), upload validation, download authorization |
 | `modules/audit` | AuditLog write helper + query |
 | `modules/profiles` | InvoiceProfile, sequence config |
+| `modules/shared` | Helper service org-scoped yang terbukti identik lintas modul (change 13c): tipe `OrgServiceContext`, `getOwnedOr404`, `auditFields`. Bukan domain — tidak boleh menyimpan logika bisnis atau emit audit. |
 
-A feature touches one module; crossing two is a scope split, bukan design choice. `modules/permissions` dan `modules/audit` boleh diimpor oleh modul lain (cross-cutting), sisanya tidak saling impor internal.
+A feature touches one module; crossing two is a scope split, bukan design choice. `modules/permissions`, `modules/audit`, dan `modules/shared` boleh diimpor oleh modul lain (cross-cutting), sisanya tidak saling impor internal.
 
 ## When To Split
 
@@ -39,13 +40,21 @@ A feature touches one module; crossing two is a scope split, bukan design choice
 ## Cross Module Contracts
 
 - Modul memanggil modul lain **hanya** via exported service function (typed interface), same-process call, no network hop.
-- Cross-cutting (`permissions`, `audit`) dipanggil di dalam service layer, tidak di route handler atau component.
+- Cross-cutting (`permissions`, `audit`, `shared`) dipanggil di dalam service layer, tidak di route handler atau component.
 - `invoices` memanggil `projects` (hitung previouslyBilled), `pdf` (trigger job), `storage` (simpan file), `audit` (catat aksi) — semua via service function.
 - Event-ish: issue invoice memicu PDF job via fungsi `pdf.enqueueJob()`, bukan message broker.
+
+## Server Action Boundary (change 13c)
+
+- Konteks aksi server ada **satu tempat**: `serviceContext()` di `src/lib/action.ts` (session → active-org scope → request audit). **Jangan salin** fungsi ini ke `actions.ts` modul — impor dari `@/lib/action`.
+- Envelope error aksi server juga satu tempat: `runAction("<modul>.actions", async () => …)` menangkap throw dan memetakannya lewat `toActionError` (AppError → kode, ZodError → VALIDATION_ERROR, sisanya → INTERNAL_ERROR + log). `actions.ts` tidak menulis `try/catch` sendiri.
+- Helper `modules/shared` hanya untuk pola yang **terbukti identik di ≥3 modul** (`getOwnedOr404`, `auditFields`, tipe `OrgServiceContext`). Bila helper mulai butuh flag/opsi rumit, kembalikan ke modul — change 13c mengurangi boilerplate, bukan menciptakan abstraksi baru.
+- **Emit audit tetap di modul pemanggil.** `log()`/`writeAudit()` tidak boleh dipindah ke `modules/shared`: `modules/audit/emit-points.test.ts` mensyaratkan file yang menyebut literal `AuditAction` juga mengimpor `@/modules/audit/service`. `auditFields(ctx)` hanya mengisi kolom aktor/org/request, bukan aksinya.
 
 ## Dependency Direction
 
 - `app/` (routes) → `modules/` (service) → `lib/` + `server/` (infra) → prisma client.
+- **Pengecualian bernama (change 13c):** `lib/action.ts` mengimpor `modules/organizations/service` (`requireActiveOrgScope`) karena file itu adalah *server-action boundary glue* yang sengaja menjadi satu-satunya tempat resolusi `serviceContext()` (session → active-org scope → audit request). Bukan arah umum `lib/` → `modules/`; jangan menambah impor `modules/` lain dari `lib/`.
 - `components/` stateless presentational, menerima props, tidak impor modul internal.
 - Tidak ada cycle. Tidak ada modul mengimpor internal modul lain kecuali cross-cutting yang sudah disebut.
 - Client component (`'use client'`) tidak boleh impor prisma atau service layer server-only.

@@ -15,19 +15,19 @@
 | Tables | TanStack Table | Invoice list client-side state, server-side data |
 | Forms | React Hook Form + Zod | Editor invoice + semua form |
 | Tests | Vitest (unit/integration), Playwright Test (E2E + PDF verification) | Test pyramid |
-| PDF | pdf-service terpisah (Node + Playwright Chromium) | Render HTML/CSS print → PDF A4 |
+| PDF | Renderer PDF di dalam container app (`pdf-service/src/index.js` + Playwright Chromium, proses lokal `127.0.0.1:3001`) | Render HTML/CSS print → PDF A4 |
 | Storage | Local persistent volume `/data` | uploads + generated PDF, interface siap S3/MinIO |
 | Logging | pino → JSON structured stdout | Docker logs, no secret/PII |
-| Error tracking | GlitchTip (self-hosted Sentry-compatible) | Application error monitoring |
-| Hosting | Coolify + Docker Compose | app + postgres + pdf-service, optional cloudflared profile |
+| Error tracking | GlitchTip (self-hosted Sentry-compatible) | Application error monitoring — **env `GLITCHTIP_DSN` dibaca & divalidasi, SDK tidak terpasang** (change 13c: `@sentry/nextjs` dihapus karena tidak dipakai di `src/`); mengaktifkan monitoring berarti menambah SDK kembali, bukan sekadar mengisi DSN |
+| Hosting | Coolify + Docker Compose | 2 container: app (termasuk renderer PDF) + satu Postgres; cloudflared manual di luar repo bila perlu |
 
 ## System Boundaries
 
 - **Client (browser)** — hanya UI + form state. Tidak ada secret, tidak ada logika finansial final. Semua kalkulasi final di server.
-- **App (Next.js monolith)** — seluruh domain: auth, org, invoice engine, numbering, snapshot, audit, storage client, PDF client. Boundary satu-satunya ke luar: postgres, pdf-service, filesystem `/data`.
-- **pdf-service** — container Node terpisah, Playwright Chromium headless. Route render ditandatangani `INTERNAL_PDF_SECRET`, hanya reachable di internal Docker network. Menerima HTML + payload, mengembalikan file metadata + SHA-256. Tidak boleh diakses publik.
-- **postgres** — internal network only, tidak diekspos ke internet.
-- **`/data` volume** — shared antara app dan pdf-service untuk tulis PDF; app-only untuk uploads.
+- **App (Next.js monolith)** — seluruh domain: auth, org, invoice engine, numbering, snapshot, audit, storage client, PDF client. Boundary satu-satunya ke luar: postgres, filesystem `/data`, dan proses renderer PDF lokal di loopback container (`127.0.0.1:3001`, distart entrypoint sebelum server Next).
+- **Renderer PDF** — proses Node lokal di dalam container app (`pdf-service/src/index.js`), Playwright Chromium headless, listen `127.0.0.1:3001` (loopback container saja). Route render ditandatangani `INTERNAL_PDF_SECRET`. Menerima HTML + payload, mengembalikan file metadata + SHA-256. Tidak boleh diakses publik.
+- **postgres** — satu instance untuk semua database logis (prod/dev/test). Di compose memublikasikan `127.0.0.1:5432` (loopback host) agar dev/test dari host memakai instance yang sama; tidak diekspos ke internet.
+- **`/data` volume** — satu volume `app-data` milik app: `uploads/` + `invoices/` (termasuk PDF yang ditulis renderer lokal).
 - **Coolify** — orchestration: build dari repo `maulanaadib/creainvoice` branch main, set env vars, auto-deploy on push.
 
 ## Storage Model
@@ -42,11 +42,11 @@
 ## Auth and Collaboration Model
 
 - **Identity**: Better Auth user, login dengan username **atau** email + password. Public registration dimatikan.
-- **Platform role**: `SUPER_ADMIN` — dapat lihat seluruh user, organization, invoice (untuk support), audit log platform. Setiap aksi super admin tercatat.
+- **Single-company (change 13b)**: satu instance melayani **satu organisasi**. Tidak ada boundary platform (panel super admin lintas organisasi, pemilih workspace, wizard onboarding) — kolom `platformRole` tetap ada di skema untuk kompatibilitas data tetapi tidak dipakai di UI dan tidak memberi bypass otorisasi.
 - **Organization role**: `OWNER`, `ADMIN`, `STAFF`, `VIEWER` via Membership.
 - **Scoping**: setiap query/mutation bisnis WAJIB di-scope oleh `organizationId` dari session membership aktif. Tidak ada query bisnis tanpa org scope. Cegah IDOR: id resource yang direquest diverifikasi kepemilikannya.
 - **Session**: cookie HttpOnly, Secure di production, SameSite. Remember session opsional.
-- **Workspace switcher**: user dengan multiple membership dapat switch organization aktif di session.
+- **Organisasi aktif implisit**: `session.activeOrganizationId` diisi otomatis dengan organisasi milik pengguna (satu-satunya) saat resolusi scope/login — tidak ada pemilih workspace. Membership tetap di-re-validasi setiap read (fail closed).
 
 ## Invariants
 
@@ -56,10 +56,10 @@
 4. **Snapshot immutability.** Saat ISSUED, snapshot (issuer, customer, contact, bank, signer, calculation, template) disimpan. Edit profile/customer/bank kemudian tidak mengubah invoice issued.
 5. **Invoice issued tidak bisa diedit diam-diam.** Edit hanya via Create Revision (invoice lama → REVISED, draft baru dengan relasi parent).
 6. **Draft tidak dihitung sebagai tagihan.** `previouslyBilled` hanya menghitung invoice ISSUED yang tidak CANCELLED dan tidak REVISED.
-7. **Org isolation.** Tidak ada query lintas organization untuk data bisnis. Super admin adalah satu-satunya pengecualian, dan setiap view-nya teraudit.
+7. **Org isolation.** Tidak ada query lintas organization untuk data bisnis, dan tidak ada bypass platform — kepemilikan resource diverifikasi terhadap org scope di service layer (IDOR → NOT_FOUND).
 8. **Timestamp UTC.** DB menyimpan UTC; tampilan dan laporan pakai Asia/Jakarta, locale id-ID.
 9. **PDF official tidak di-render ulang dengan profile terbaru.** PDF resmi disimpan file; perubahan template tidak mengubah PDF lama.
-10. **No public PDF service.** pdf-service hanya reachable internal, request ditandatangani secret dengan masa kedaluwarsa pendek.
+10. **No public PDF service.** Renderer PDF berjalan sebagai proses lokal di container app dan listen hanya di `127.0.0.1:3001` (loopback container; port tidak pernah dipublikasikan ke host). Request ditandatangani `INTERNAL_PDF_SECRET` dengan masa kedaluwarsa pendek.
 
 ## Environment Variables
 
@@ -75,18 +75,18 @@ The canonical list, decided once in Stage 5c so every feature uses the same name
 | `BETTER_AUTH_SECRET` | Session signing secret | generated local, `.env.local` only | not provisioned yet (Coolify env) |
 | `BETTER_AUTH_URL` | Base URL untuk auth callbacks | `http://localhost:3000` | not provisioned yet |
 | `INTERNAL_PDF_SECRET` | Shared secret untuk request ke pdf-service | dev random di `.env.local` | not provisioned yet |
-| `INTERNAL_APP_URL` | URL internal app dari pdf-service (fetch print route) | `http://localhost:3000` (host-to-host dev) | `http://app:3000` (Docker internal) |
-| `PDF_SERVICE_URL` | URL internal app → pdf-service (worker memanggil `POST /render`) | `http://localhost:3090` (dev host; 3001 dipakai compose) | `http://pdf-service:3001` (Docker internal) |
+| `INTERNAL_APP_URL` | URL internal app yang dipakai renderer PDF (fetch print route) | `http://localhost:3000` (host-to-host dev) | `http://127.0.0.1:3000` (loopback container app) |
+| `PDF_SERVICE_URL` | URL internal app → renderer PDF (worker memanggil `POST /render`) | `http://localhost:3090` (dev host; 3001 dipakai proses lain) | `http://127.0.0.1:3001` (loopback container app; tidak dipublikasikan) |
 | `PDF_WORKER_ENABLED` | Saklar worker antrean PdfJob di proses app (interval poll) | `true` | `true` (single instance MVP) |
 | `STORAGE_ROOT` | Root volume persistent | `./.data` (dev) | `/data` |
 | `UPLOAD_MAX_MB` | Max upload size (logo/signature/PO/proof) | `2` | `2` |
 | `DEFAULT_TIMEZONE` | Timezone bisnis default | `Asia/Jakarta` | `Asia/Jakarta` |
-| `SEED_ADMIN_USERNAME` | Seed super admin username | `superadmin` | not provisioned yet (set sekali, ganti password) |
-| `SEED_ADMIN_EMAIL` | Seed super admin email | `admin@example.test` | not provisioned yet |
-| `SEED_ADMIN_PASSWORD` | Seed super admin password | generated dev random | not provisioned yet (ganti setelah login pertama) |
+| `SEED_ADMIN_USERNAME` | Seed administrator username | `superadmin` | not provisioned yet (set sekali, ganti password) |
+| `SEED_ADMIN_EMAIL` | Seed administrator email | `admin@example.test` | not provisioned yet |
+| `SEED_ADMIN_PASSWORD` | Seed administrator password | generated dev random | not provisioned yet (ganti setelah login pertama) |
 | `BANK_ACCOUNT_ENCRYPTION_KEY` | Key encrypt nomor rekening at rest | dev key di `.env.local` | not provisioned yet (rotate di Coolify) |
-| `GLITCHTIP_DSN` | Error tracking DSN | `none` (disabled in dev) | not provisioned yet (self-hosted GlitchTip) |
-| `CLOUDFLARE_TUNNEL_TOKEN` | Optional cloudflared tunnel | not set | not provisioned yet (optional profile) |
+| `GLITCHTIP_DSN` | Error tracking DSN — dibaca/di-parse env, **tanpa SDK terpasang** (change 13c) | `none` (disabled in dev) | not provisioned yet (self-hosted GlitchTip) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Optional cloudflared tunnel (bukan service compose resmi sejak 13a — tambah manual di luar repo bila perlu) | not set | not provisioned yet (optional) |
 | `BACKUP_DEST` | **Script-only** (backup/restore, bukan env aplikasi): output direktori backup | not set (default `/backups`) | `/backups` (volume) |
 | `BACKUP_RETENTION_DAYS` | **Script-only**: hapus backup lebih tua dari N hari (min 1) | not set (default `30`) | `30` |
 | `BACKUP_EXTERNAL_PATH` | **Script-only**: salinan backup eksternal (NAS/rsync) — disk yang sama bukan backup final | not set (opsional) | not provisioned yet (opsional mount NAS) |

@@ -94,7 +94,7 @@ export default function PrivacyPage() {
               Sesuai UU PDP, Anda berhak memperoleh informasi tentang pemrosesan data Anda,
               memperbaui data yang keliru, dan meminta penghapusan data. Karena creainvoice
               self-hosted, permintaan tersebut ditujukan kepada administrator instance Anda
-              (super admin) yang mengelola data di server ini.
+              (pemilik organisasi) yang mengelola data di server ini.
             </Section>
 
             <Section title="Transfer ke pihak ketiga">

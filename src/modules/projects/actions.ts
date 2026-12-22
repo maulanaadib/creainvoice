@@ -9,14 +9,12 @@
 "use server";
 
 import {
-  actionRequest,
   formDataString,
-  toActionError,
+  runAction,
+  serviceContext,
   zodFailure,
 } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
-import { requireSession } from "@/server/session";
-import { requireActiveOrgScope } from "@/modules/organizations/service";
 import { projectFormSchema, type ProjectFormValues } from "@/modules/projects/schema";
 import {
   createProject,
@@ -26,31 +24,23 @@ import {
   uploadProjectAttachment,
 } from "@/modules/projects/service";
 
-async function serviceContext() {
-  const session = await requireSession();
-  const scope = await requireActiveOrgScope(session);
-  return { scope, request: await actionRequest() };
-}
-
 export async function createProjectAction(
   values: ProjectFormValues,
 ): Promise<ActionResult<{ projectId: string }>> {
-  try {
+  return runAction("projects.actions", async () => {
     const ctx = await serviceContext();
     const parsed = projectFormSchema.safeParse(values);
     if (!parsed.success) return zodFailure(parsed.error);
 
     const project = await createProject(parsed.data, ctx);
     return apiOk({ projectId: project.id });
-  } catch (error) {
-    return toActionError("projects.actions", error);
-  }
+  });
 }
 
 export async function updateProjectAction(
   values: ProjectFormValues & { projectId: string },
 ): Promise<ActionResult<{ projectId: string }>> {
-  try {
+  return runAction("projects.actions", async () => {
     const ctx = await serviceContext();
     if (!values.projectId) return apiFailure("VALIDATION_ERROR", "Project tidak valid.");
 
@@ -59,24 +49,20 @@ export async function updateProjectAction(
 
     const project = await updateProject(values.projectId, parsed.data, ctx);
     return apiOk({ projectId: project.id });
-  } catch (error) {
-    return toActionError("projects.actions", error);
-  }
+  });
 }
 
 /** Hard delete — the UI asks for confirmation first (confirm dialog). */
 export async function deleteProjectAction(values: {
   projectId: string;
 }): Promise<ActionResult<{ projectId: string }>> {
-  try {
+  return runAction("projects.actions", async () => {
     const ctx = await serviceContext();
     if (!values.projectId) return apiFailure("VALIDATION_ERROR", "Project tidak valid.");
 
     const project = await deleteProject(values.projectId, ctx);
     return apiOk({ projectId: project.id });
-  } catch (error) {
-    return toActionError("projects.actions", error);
-  }
+  });
 }
 
 /**
@@ -87,7 +73,7 @@ export async function deleteProjectAction(values: {
 export async function uploadProjectAttachmentAction(
   form: FormData,
 ): Promise<ActionResult<{ projectId: string }>> {
-  try {
+  return runAction("projects.actions", async () => {
     const ctx = await serviceContext();
     const projectId = formDataString(form, "projectId");
     if (!projectId) return apiFailure("VALIDATION_ERROR", "Project tidak valid.");
@@ -99,21 +85,17 @@ export async function uploadProjectAttachmentAction(
 
     const project = await uploadProjectAttachment(projectId, file, ctx);
     return apiOk({ projectId: project.id });
-  } catch (error) {
-    return toActionError("projects.actions", error);
-  }
+  });
 }
 
 export async function removeProjectAttachmentAction(
   values: { projectId: string },
 ): Promise<ActionResult<{ projectId: string }>> {
-  try {
+  return runAction("projects.actions", async () => {
     const ctx = await serviceContext();
     if (!values.projectId) return apiFailure("VALIDATION_ERROR", "Project tidak valid.");
 
     const project = await removeProjectAttachment(values.projectId, ctx);
     return apiOk({ projectId: project.id });
-  } catch (error) {
-    return toActionError("projects.actions", error);
-  }
+  });
 }

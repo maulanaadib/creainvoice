@@ -9,13 +9,11 @@
 "use server";
 
 import {
-  actionRequest,
-  toActionError,
+  runAction,
+  serviceContext,
   zodFailure,
 } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
-import { requireSession } from "@/server/session";
-import { requireActiveOrgScope } from "@/modules/organizations/service";
 import {
   invoiceDraftFormSchema,
   type InvoiceDraftFormValues,
@@ -49,86 +47,68 @@ import {
   type RevisionOutcome,
 } from "@/modules/invoices/lifecycle-service";
 
-async function serviceContext() {
-  const session = await requireSession();
-  const scope = await requireActiveOrgScope(session);
-  return { scope, request: await actionRequest() };
-}
-
 export async function createInvoiceDraftAction(
   values: InvoiceDraftFormValues,
 ): Promise<ActionResult<InvoiceDraftView>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     const parsed = invoiceDraftFormSchema.safeParse(values);
     if (!parsed.success) return zodFailure(parsed.error);
     const draft = await createDraft(parsed.data, ctx);
     return apiOk(draft);
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 export async function updateInvoiceDraftAction(
   values: InvoiceDraftFormValues & { invoiceId: string },
 ): Promise<ActionResult<InvoiceDraftView>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     const parsed = invoiceDraftFormSchema.safeParse(values);
     if (!parsed.success) return zodFailure(parsed.error);
     const draft = await updateDraft(values.invoiceId, parsed.data, ctx);
     return apiOk(draft);
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 export async function getInvoiceDraftAction(values: {
   invoiceId: string;
 }): Promise<ActionResult<InvoiceDraftView>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     return apiOk(await getDraft(values.invoiceId, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 export async function deleteInvoiceDraftAction(values: {
   invoiceId: string;
 }): Promise<ActionResult<{ invoiceId: string }>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     await deleteDraft(values.invoiceId, ctx);
     return apiOk({ invoiceId: values.invoiceId });
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 export async function listInvoiceDraftsAction(values: {
   page?: number;
 } = {}): Promise<ActionResult<{ rows: InvoiceListItem[]; total: number; page: number; totalPages: number }>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     const result = await listDrafts(ctx, { page: values.page });
     return apiOk({ rows: result.rows, total: result.total, page: result.page, totalPages: result.totalPages });
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** Editor option bundle (profiles, banks, signers) — one round-trip. */
 export async function getEditorOptionsAction(): Promise<ActionResult<EditorOptions>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     return apiOk(await getEditorOptions(ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** Live preview number for the editor (bucket + 1, never allocated). */
@@ -136,15 +116,13 @@ export async function invoiceNumberPreviewAction(values: {
   profileId: string;
   invoiceDate?: string;
 }): Promise<ActionResult<string | null>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.profileId) return apiOk(null);
     return apiOk(
       await getDraftNumberPreview(values.profileId, values.invoiceDate ?? "", ctx),
     );
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** PIC dropdown data for the chosen customer (server-side lookup on select). */
@@ -153,7 +131,7 @@ export async function listInvoiceCustomerContactsAction(values: {
 }): Promise<
   ActionResult<{ customer: DraftPartyView | null; contacts: Array<{ id: string; name: string; title: string | null; isPrimary: boolean }> }>
 > {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.customerId) return apiFailure("VALIDATION_ERROR", "Customer tidak valid.");
     const contacts = await listCustomerContacts(values.customerId, ctx);
@@ -177,20 +155,16 @@ export async function listInvoiceCustomerContactsAction(values: {
       },
       contacts,
     });
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** Prefill from project (feature 03 contract, lifted to editor values). */
 export async function prefillInvoiceFromProjectAction(values: { projectId: string }) {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.projectId) return apiFailure("VALIDATION_ERROR", "Project tidak valid.");
     return apiOk(await prefillEditorFromProject(values.projectId, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 // ─── Issue & lifecycle (feature 05) ───────────────────────────────────────
@@ -199,26 +173,22 @@ export async function prefillInvoiceFromProjectAction(values: { projectId: strin
 export async function issueInvoiceAction(values: {
   invoiceId: string;
 }): Promise<ActionResult<IssueOutcome>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     return apiOk(await issueInvoice(values.invoiceId, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** ISSUED → SENT (STAFF+), audited. */
 export async function markSentInvoiceAction(values: {
   invoiceId: string;
 }): Promise<ActionResult<MarkSentOutcome>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     return apiOk(await markSent(values.invoiceId, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** Cancel with a MANDATORY reason (OWNER/ADMIN), audited, excluded from
@@ -227,26 +197,22 @@ export async function cancelInvoiceAction(values: {
   invoiceId: string;
   reason: string;
 }): Promise<ActionResult<CancelOutcome>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     return apiOk(await cancelInvoice(values.invoiceId, values.reason, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 /** Old invoice → REVISED + a new draft copied from it (OWNER/ADMIN). */
 export async function reviseInvoiceAction(values: {
   invoiceId: string;
 }): Promise<ActionResult<RevisionOutcome>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     if (!values.invoiceId) return apiFailure("VALIDATION_ERROR", "Invoice tidak valid.");
     return apiOk(await createRevision(values.invoiceId, ctx));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }
 
 // ─── Command search (feature 08: Cmd+K) ───────────────────────────────────
@@ -259,10 +225,8 @@ export async function reviseInvoiceAction(values: {
 export async function searchInvoicesAction(values: {
   q: string;
 }): Promise<ActionResult<InvoiceQuickMatch[]>> {
-  try {
+  return runAction("invoices.actions", async () => {
     const ctx = await serviceContext();
     return apiOk(await quickSearchInvoices(ctx, { q: values.q }));
-  } catch (error) {
-    return toActionError("invoices.actions", error);
-  }
+  });
 }

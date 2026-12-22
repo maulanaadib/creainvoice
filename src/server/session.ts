@@ -26,12 +26,3 @@ export async function requireSession(): Promise<AuthSession> {
   }
   return session;
 }
-
-/** Throws unless the session belongs to a platform SUPER_ADMIN. */
-export async function requireSuperAdmin(): Promise<AuthSession> {
-  const session = await requireSession();
-  if (session.user.platformRole !== "SUPER_ADMIN") {
-    throw new AppError("FORBIDDEN", "Hanya super admin yang diizinkan mengakses fitur ini.");
-  }
-  return session;
-}

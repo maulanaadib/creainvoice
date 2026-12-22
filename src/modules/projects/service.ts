@@ -14,11 +14,12 @@ import { getStorageService } from "@/modules/storage";
 import { getCustomerForScope } from "@/modules/customers/service";
 import { BILLED_STATUSES, sumBilledForProject } from "@/modules/invoices/billed";
 import { parseCalendarDate } from "@/lib/date";
+import { auditFields, type OrgServiceContext } from "@/modules/shared/org-crud";
 import Decimal from "decimal.js";
 import { logger } from "@/server/logger";
 import { db } from "@/server/db";
 import { projectFormSchema } from "@/modules/projects/schema";
-import type { OrganizationRole, ProjectReference, Prisma } from "@prisma/client";
+import type { ProjectReference, Prisma } from "@prisma/client";
 import type { z } from "zod";
 
 export type ProjectFormInput = z.infer<typeof projectFormSchema>;
@@ -36,10 +37,8 @@ const ATTACHMENT_KIND = "references";
 
 // ─── Service context ──────────────────────────────────────────────────────
 
-export interface ProjectServiceContext {
-  scope: { organizationId: string; role: OrganizationRole; userId: string };
-  request?: Request | null;
-}
+/** The active-org context every caller passes (server action or test). */
+export type ProjectServiceContext = OrgServiceContext;
 
 // ─── Views (serializable — server action → client components) ─────────────
 
@@ -113,13 +112,11 @@ async function writeAudit(
   metadata: Record<string, unknown>,
 ): Promise<void> {
   await log({
-    actorUserId: ctx.scope.userId,
-    organizationId: ctx.scope.organizationId,
+    ...auditFields(ctx),
     action: metadata.change === "created" ? "PROJECT_CREATED" : "PROJECT_UPDATED",
     entityType: "projectReference",
     entityId,
     metadata,
-    request: ctx.request ?? null,
   });
 }
 

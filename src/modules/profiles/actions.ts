@@ -5,10 +5,8 @@
 
 "use server";
 
-import { actionRequest, formDataString, toActionError, zodFailure } from "@/lib/action";
+import { formDataString, runAction, serviceContext, zodFailure } from "@/lib/action";
 import { apiFailure, apiOk, type ActionResult } from "@/lib/api-response";
-import { requireSession } from "@/server/session";
-import { requireActiveOrgScope } from "@/modules/organizations/service";
 import {
   ensureProfile,
   getProfileForScope,
@@ -27,10 +25,8 @@ const profileIdSchema = z.string().min(1, "Profil invoice tidak valid.");
 export async function updateProfileAction(
   form: FormData,
 ): Promise<ActionResult<{ profile: ProfileView }>> {
-  try {
-    const session = await requireSession();
-    const scope = await requireActiveOrgScope(session);
-    const ctx = { scope, request: await actionRequest() };
+  return runAction("profiles.actions", async () => {
+    const ctx = await serviceContext();
 
     const profileId = profileIdSchema.safeParse(formDataString(form, "profileId"));
     if (!profileId.success) return zodFailure(profileId.error);
@@ -58,19 +54,15 @@ export async function updateProfileAction(
 
     const updated = await updateProfile(profileId.data, parsed.data, ctx);
     return apiOk({ profile: toProfileView(updated) });
-  } catch (error) {
-    return toActionError("profiles.actions", error);
-  }
+  });
 }
 
 /** Logo upload: size/MIME decided server-side (magic bytes), random filename. */
 export async function uploadLogoAction(
   form: FormData,
 ): Promise<ActionResult<{ profile: ProfileView }>> {
-  try {
-    const session = await requireSession();
-    const scope = await requireActiveOrgScope(session);
-    const ctx = { scope, request: await actionRequest() };
+  return runAction("profiles.actions", async () => {
+    const ctx = await serviceContext();
 
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) {
@@ -84,37 +76,27 @@ export async function uploadLogoAction(
 
     const updated = await replaceLogo(profile.id, file, ctx);
     return apiOk({ profile: toProfileView(updated) });
-  } catch (error) {
-    return toActionError("profiles.actions", error);
-  }
+  });
 }
 
 export async function removeLogoAction(
   form: FormData,
 ): Promise<ActionResult<{ profile: ProfileView }>> {
-  try {
-    const session = await requireSession();
-    const scope = await requireActiveOrgScope(session);
-    const ctx = { scope, request: await actionRequest() };
+  return runAction("profiles.actions", async () => {
+    const ctx = await serviceContext();
 
     const profileId = profileIdSchema.safeParse(formDataString(form, "profileId"));
     if (!profileId.success) return zodFailure(profileId.error);
 
     const updated = await removeLogo(profileId.data, ctx);
     return apiOk({ profile: toProfileView(updated) });
-  } catch (error) {
-    return toActionError("profiles.actions", error);
-  }
+  });
 }
 
 /** /profiles list entry when the org has no profile yet (real create). */
 export async function createDefaultProfileAction(): Promise<ActionResult<{ profileId: string }>> {
-  try {
-    const session = await requireSession();
-    const scope = await requireActiveOrgScope(session);
-    const profile = await ensureProfile({ scope, request: await actionRequest() });
+  return runAction("profiles.actions", async () => {
+    const profile = await ensureProfile(await serviceContext());
     return apiOk({ profileId: profile.id });
-  } catch (error) {
-    return toActionError("profiles.actions", error);
-  }
+  });
 }
